@@ -97,7 +97,7 @@
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
           .map(({ id, name, from, to, amount, status, until, at, msg, donor, cheer, splitOf, sentAt }) => ({ id, name, from, to, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', cheer: status === 'sent' ? (cheer || '') : '', splitOf: splitOf || '', autoAt: status === 'sent' ? (sentAt || at) + AUTO : 0 })),
         // 사이트 맨 아래에 보이는 선배들의 한마디. 학생 이름이나 금액은 넣지 않는다
-        cheers: db.requests.filter(r => r.cheer && !r.cheerHidden && (r.status === 'sent' || r.status === 'done')).sort((a, b) => (b.sentAt || b.at) - (a.sentAt || a.at)).slice(0, 100).map(r => ({ t: r.cheer, by: r.donor || '' })),
+        cheers: db.requests.filter(r => r.cheer && !r.cheerHidden && (r.status === 'sent' || r.status === 'done')).sort((a, b) => (b.sentAt || b.at) - (a.sentAt || a.at)).slice(0, 100).map(r => ({ id: r.id, t: r.cheer, by: r.donor || '' })),
         waiting: new Set(db.requests.filter(r => !r.hidden && ['open', 'locked'].includes(r.status)).map(r => r.splitOf || r.id)).size,
         taxi: { count: doneCount(), sum: total() },
         rides: db.rides.filter(x => !x.hidden).sort((a, b) => a.leave - b.leave)
@@ -230,6 +230,14 @@
       'admin.hide': a => { const r = find(db.requests, a.id); r.hidden = !r.hidden; if (!r.hidden) r.reports = []; note(r.hidden ? '요청 숨김' : '요청 다시 보임', r.id); return {}; },
       // 관리자는 맡지 않고도 이용내역 사진을 볼 수 있다. 본 기록은 관리 기록에 남긴다
       'admin.photo': a => { const r = find(db.requests, a.id); if (!r.pay) bad('사진과 계좌가 이미 지워졌어요.'); note('사진·계좌 확인', r.id); return { id: r.id, bank: r.pay.bank || '', no: r.pay.no || '' }; },
+      // 운영자가 직접 보냈거나, 보낸 사람이 버튼을 깜빡했을 때 운영자가 '보냈어요'로 바꾼다. 이후는 학생 확인이나 30분 자동 완료
+      'admin.sent': a => {
+        const r = find(db.requests, a.id);
+        if (r.status !== 'open' && r.status !== 'locked') bad('보내기 전이나 송금 중인 요청만 바꿀 수 있어요.');
+        delete r.claim; delete r.until; delete r.lastClaim; delete r.lastSender; delete r.sender;
+        r.donor = r.donor || ''; r.sentAt = now(); r.status = 'sent'; r.byAdmin = true;
+        note('운영자가 보냈어요 처리', r.id); return {};
+      },
       'admin.hideCheer': a => { const r = find(db.requests, a.id); r.cheerHidden = !r.cheerHidden; note(r.cheerHidden ? '한마디 숨김' : '한마디 다시 보임', r.id); return {}; },
       'admin.hideRide': a => { const x = find(db.rides, a.id); x.hidden = !x.hidden; if (!x.hidden) x.reports = []; note(x.hidden ? '카풀 숨김' : '카풀 다시 보임', x.id); return {}; },
       'admin.delete': a => {

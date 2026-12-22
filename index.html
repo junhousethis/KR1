@@ -124,7 +124,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
       <div id="admBody" hidden>
         <h3>공지</h3><form id="fNotice"><label>사이트 맨 위에 보일 공지 (비우면 내려가요)<span class="m" style="font-weight:400">**굵게** 처럼 별 두 개로 감싸면 굵게, ==형광펜== 처럼 등호 두 개로 감싸면 형광펜이에요.</span><textarea id="nText" maxlength="300" rows="3" style="width:100%;border:1px solid #cfd6d2;border-radius:12px;padding:10px 14px;font:inherit;font-size:16px"></textarea></label><button>공지 저장</button></form>
         <div class="x"><button type="button" id="aClose" class="w">마감하기</button><button type="button" id="aWipe" class="w">행사 끝, 정보 지우기</button></div>
-        <h3>방문자</h3><p id="aVisits" style="margin-top:6px"></p><p class="m">같은 주소(IP)는 한 명으로 세요. 와이파이와 LTE를 오가면 두 명으로 셀 수 있어요. 12월 22일 밤 11시 반쯤부터 셌어요. 관리자 화면을 열어 두면 30초마다 새로 불러와요.</p><h3>선배들이 남긴 말</h3><ul id="aCheer"></ul><h3>송금 기록</h3><p class="m" id="aPaidSum"></p><ul id="aPaid"></ul><h3>택시비 요청</h3><ul id="aReq"></ul><h3>카풀 글</h3><ul id="aRide"></ul></div>
+        <h3>방문자</h3><p id="aVisits" style="margin-top:6px"></p><p class="m">같은 주소(IP)는 한 명으로 세요. 와이파이와 LTE를 오가면 두 명으로 셀 수 있어요. 12월 22일 밤 11시 반쯤부터 셌어요. 관리자 화면을 열어 두면 30초마다 새로 불러와요.</p><h3>송금 기록</h3><p class="m" id="aPaidSum"></p><ul id="aPaid"></ul><h3>택시비 요청</h3><ul id="aReq"></ul><h3>카풀 글</h3><ul id="aRide"></ul></div>
     </details>
   </footer>
 </main>
@@ -193,9 +193,9 @@ function sendTaxi(r){const c=claims[r.id],img=el('img',{alt:'학생이 올린 �
 // 공지 꾸미기: **굵게**, ==형광펜==. 글자로만 만들어서 HTML은 들어가지 않는다
 function fmt(t){const out=[];const re=/\*\*([^*\n]+)\*\*|==([^=\n]+)==/g;let i=0,m;while((m=re.exec(t))){if(m.index>i)out.push(t.slice(i,m.index));out.push(m[1]!=null?el('b',{},m[1]):el('mark',{},m[2]));i=re.lastIndex}if(i<t.length)out.push(t.slice(i));return out}
 // 선배들이 남긴 말: 맨 아래에 작게, 천천히 흘러가고 손으로도 넘겨 볼 수 있다
-let chSig='';
+let chSig='',adminShown=false;
 function drawCheers(){const L=S.cheers||[];$('cheers').hidden=!L.length;const k=JSON.stringify(L);if(k===chSig)return;chSig=k;
-  $('cheerList').replaceChildren(...L.map(c=>el('li',{},`“${c.t}”`,c.by?el('span',{className:'by'},`— ${c.by}`):'')))}
+  $('cheerList').replaceChildren(...L.map(c=>el('li',{},`“${c.t}”`,c.by?el('span',{className:'by'},`— ${c.by}`):'',key?el('button',{type:'button',className:'t',style:'min-height:32px;font-size:12px',on:()=>{if(confirm('이 한마디를 사이트에서 숨길까요?'))act(async()=>{await call('admin.hideCheer',{id:c.id});chSig=''},'숨겼어요.')}},'숨기기 (관리자)'):'')))}
 {let hold=0;const box=$('chBox'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   for(const ev of ['pointerdown','touchstart','wheel'])box.addEventListener(ev,()=>{hold=Date.now()+4000},{passive:true});
   if(!still)setInterval(()=>{if(box.offsetParent===null||Date.now()<hold||box.scrollHeight<=box.clientHeight)return;if(box.scrollTop+box.clientHeight>=box.scrollHeight-1){hold=Date.now()+2500;setTimeout(()=>box.scrollTo({top:0,behavior:'smooth'}),2000)}else box.scrollTop+=1},50)}
@@ -288,17 +288,16 @@ $('rTime').oninput=e=>{const d=e.target.value.replace(/\D/g,'').slice(0,4);e.tar
 $('fRide').onsubmit=e=>{e.preventDefault();const f=e.target,t=pm($('rTime').value);if(!t)return say('출발 시각은 520처럼 숫자로 써 주세요.');
   const d=new Date();d.setHours(t.h,t.m,0,0);if(d<Date.now()-600e3)return say('이미 지난 시간이에요. 출발 시각을 다시 확인해 주세요.');
   act(async()=>{const x=await call('ride.add',{from:$('rFrom').value,leave:d.getTime(),seats:+$('rSeats').value,chat:$('rChat').value.trim()});myRides[x.id]=x.owner;f.reset();$('askRide').open=false},'올렸어요.')};
-async function admin(){const a=await call('admin.list');$('admBody').hidden=false;$('fKey').hidden=true;if(!nDirty&&document.activeElement!==$('nText'))$('nText').value=a.notice||'';$('aClose').textContent=a.closed?'마감 풀기':'마감하기';
+async function admin(){const a=await call('admin.list');if(!adminShown){adminShown=true;chSig='';if(S)drawCheers()}$('admBody').hidden=false;$('fKey').hidden=true;if(!nDirty&&document.activeElement!==$('nText'))$('nText').value=a.notice||'';$('aClose').textContent=a.closed?'마감 풀기':'마감하기';
   try{sessionStorage.setItem('skku-admin',key)}catch{}
   const go=(n,id,m)=>()=>act(async()=>{await call(n,{id});await admin()},m),none=()=>[el('li',{className:'m'},'없음')];
   const row=(t,id,hidden,hide,del)=>el('li',{},el('span',{},t),el('div',{className:'x'},btn(hidden?'다시 보이기':'숨기기',go(hide,id,'바꿨어요.'),'w'),btn('삭제',go(del,id,'삭제했어요.'),'w')));
   const pic=r=>()=>act(async()=>{const o=await call('admin.photo',{id:r.id});const img=el('img',{alt:'학생이 올린 이용내역 사진'});img.style.cssText='width:100%;max-height:70vh;object-fit:contain;border-radius:12px;background:#f4f6f5;margin-top:14px';if(o.src)img.src=o.src;
     sheet.replaceChildren(el('h2',{},won(r.amount)),el('p',{className:'m'},`${r.name}, ${r.from}에서 · ${({open:'보내기 전',locked:'송금 중',sent:'보냈어요 눌림'})[r.status]||r.status}`),o.no?el('div',{className:'acct',style:'margin-top:14px'},el('span',{},`${o.bank} `,el('b',{},o.no)),btn('복사',()=>copy(`${o.bank} ${o.no}`),'w')):'',o.src?img:el('p',{className:'m'},'사진이 없어요.'),el('div',{className:'stack'},btn('닫기',()=>sheet.close(),'w')));if(!sheet.open)sheet.showModal()});
-  $('aReq').replaceChildren(...(a.requests.length?a.requests.map(r=>{const li=row(`${r.name}, ${r.from}, ${won(r.amount)}, ${({open:'보내기 전',locked:'송금 중',sent:'보냈어요 눌림'})[r.status]||r.status}, 신고 ${r.reports}${r.sameAcct?`, ⚠ 같은 계좌 ${r.sameAcct}건 더`:''}${r.hidden?', 숨김':''}`,r.id,r.hidden,'admin.hide','admin.delete');li.querySelector('.x').prepend(btn('사진·계좌',pic(r)));return li}):none()));
+  $('aReq').replaceChildren(...(a.requests.length?a.requests.map(r=>{const li=row(`${r.name}, ${r.from}, ${won(r.amount)}, ${({open:'보내기 전',locked:'송금 중',sent:'보냈어요 눌림'})[r.status]||r.status}, 신고 ${r.reports}${r.sameAcct?`, ⚠ 같은 계좌 ${r.sameAcct}건 더`:''}${r.hidden?', 숨김':''}`,r.id,r.hidden,'admin.hide','admin.delete');li.querySelector('.x').prepend(btn('사진·계좌',pic(r)));if(r.status==='open'||r.status==='locked')li.querySelector('.x').append(btn('보냈어요 처리',()=>{if(confirm(`${r.status==='locked'?'지금 다른 분이 송금 중이에요. 두 번 보내지 않게 확인해 주세요.\n\n':''}${r.name}, ${won(r.amount)} 요청을 '보냈어요'로 바꿀까요? 학생이 받았어요를 누르거나 30분 뒤 자동 완료돼요.`))go('admin.sent',r.id,'보냈어요로 바꿨어요.')()},'w'));return li}):none()));
   $('aRide').replaceChildren(...(a.rides.length?a.rides.map(x=>row(`${x.from}, 남은 자리 ${x.left}, 신고 ${x.reports}${x.hidden?', 숨김':''}`,x.id,x.hidden,'admin.hideRide','admin.deleteRide')):none()));
   {const t=x=>x?new Date(x).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'',P=a.paid||[],D=P.filter(x=>x.status==='done'),W=P.filter(x=>x.status==='sent'),sum=l=>won(l.reduce((s,x)=>s+x.amount,0));
   {const v=a.visits;$('aVisits').textContent=v?`지금 ${v.now}명 · 최근 1시간 ${v.hour}명 · 오늘 ${v.today}명 · 누적 ${v.total}명`:''}
-  {const C=(a.paid||[]).filter(x=>x.cheer||x.donor);$('aCheer').replaceChildren(...(C.length?C.map(x=>el('li',{},el('div',{},x.cheer?el('div',{style:x.cheerHidden?'text-decoration:line-through;color:var(--mute)':''},`“${x.cheer}”`):'',el('div',{className:'m'},`${x.donor||'익명의 선배'} → ${x.name}, ${x.from} (${won(x.amount)})${x.cheerHidden?' · 사이트에서 숨김':''}`)),x.cheer?el('div',{className:'x'},btn(x.cheerHidden?'사이트에 다시 보이기':'사이트에서 숨기기',go('admin.hideCheer',x.id,'바꿨어요.'),'w')):'')):[el('li',{className:'m'},'아직 없어요')]))}
   $('aPaidSum').textContent=`받음 확인 ${D.length}건 ${sum(D)} · 보냈다고만 한 것 ${W.length}건 ${sum(W)}`;
   $('aPaid').replaceChildren(...(P.length?P.map(x=>el('li',{},el('div',{},el('strong',{},won(x.amount)),el('div',{className:'m'},`${x.name}, ${x.from}에서 ← ${x.donor||'익명의 선배'}`),el('div',{className:'m'},x.status==='done'?`${x.auto?'자동 완료':'받음 확인'} ${t(x.doneAt)||'(시각 기록 전)'}`:`보냈어요 ${t(x.sentAt)} · 학생 확인 대기`)))):none()))}
 }
