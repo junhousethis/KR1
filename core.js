@@ -5,6 +5,8 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   // 4만 원 이상 요청은 절반(100원 단위 내림)만 보낼 수 있다. 남은 금액은 새 요청으로 다시 올라간다
   const SPLIT_MIN = 40000, half = n => Math.floor(n / 200) * 100;
+  // 보냈어요 뒤 이만큼 '안 들어왔어요'가 없으면 받은 걸로 본다
+  const AUTO = 30 * 60e3;
   const PER_PERSON = 2;
   const LOCK = 7 * 60e3, KEEP = 48 * 3600e3;
   const PAY_HOSTS = ['qr.kakaopay.com', 'toss.me'];
@@ -81,6 +83,7 @@
       const t = now();
       for (const r of db.requests) {
         if (r.status === 'locked' && r.until < t) { const c = r.claim, w = r.sender; reopen(r); r.lastClaim = c; r.lastSender = w; }
+        if (r.status === 'sent' && t - (r.sentAt || r.at) > AUTO) { r.status = 'done'; r.doneAt = t; r.auto = true; delete r.pay; delete r.claim; delete r.sender; }
         if (r.pay && t - r.at > KEEP) { delete r.pay; if (r.status !== 'sent') r.status = 'closed'; }
       }
       db.rides = db.rides.filter(x => t - x.at < KEEP && t < x.leave + 2 * 3600e3);
@@ -92,7 +95,9 @@
       state: () => ({
         now: now(), taxiMax: cfg.taxiMax, closed: shut(), openAt: cfg.openAt, requireMail: !!cfg.requireMail, googleClientId: cfg.googleClientId || '', notice: db.notice || '',
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
-          .map(({ id, name, from, to, amount, status, until, at, msg, donor, cheer, splitOf }) => ({ id, name, from, to, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', cheer: status === 'sent' ? (cheer || '') : '', splitOf: splitOf || '' })),
+          .map(({ id, name, from, to, amount, status, until, at, msg, donor, cheer, splitOf, sentAt }) => ({ id, name, from, to, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', cheer: status === 'sent' ? (cheer || '') : '', splitOf: splitOf || '', autoAt: status === 'sent' ? (sentAt || at) + AUTO : 0 })),
+        // 사이트 맨 아래에 보이는 선배들의 한마디. 학생 이름이나 금액은 넣지 않는다
+        cheers: db.requests.filter(r => r.cheer && !r.cheerHidden && (r.status === 'sent' || r.status === 'done')).sort((a, b) => (b.sentAt || b.at) - (a.sentAt || a.at)).slice(0, 100).map(r => ({ t: r.cheer, by: r.donor || '' })),
         waiting: new Set(db.requests.filter(r => !r.hidden && ['open', 'locked'].includes(r.status)).map(r => r.splitOf || r.id)).size,
         taxi: { count: doneCount(), sum: total() },
         rides: db.rides.filter(x => !x.hidden).sort((a, b) => a.leave - b.leave)
@@ -219,12 +224,13 @@
         log: db.log.slice(-40).reverse(),
         // 송금 기록: 보냈어요가 눌린 것과 받았어요까지 끝난 것. 계좌는 넣지 않는다
         paid: db.requests.filter(r => r.status === 'sent' || r.status === 'done')
-          .map(r => ({ name: r.name, from: r.from, amount: r.amount, donor: r.donor || '', cheer: r.cheer || '', status: r.status, sentAt: r.sentAt || 0, doneAt: r.doneAt || 0, at: r.at }))
+          .map(r => ({ id: r.id, cheerHidden: !!r.cheerHidden, name: r.name, from: r.from, amount: r.amount, donor: r.donor || '', cheer: r.cheer || '', status: r.status, sentAt: r.sentAt || 0, doneAt: r.doneAt || 0, at: r.at, auto: !!r.auto }))
           .sort((x, y) => (y.doneAt || y.sentAt || y.at) - (x.doneAt || x.sentAt || x.at))
       }),
       'admin.hide': a => { const r = find(db.requests, a.id); r.hidden = !r.hidden; if (!r.hidden) r.reports = []; note(r.hidden ? '요청 숨김' : '요청 다시 보임', r.id); return {}; },
       // 관리자는 맡지 않고도 이용내역 사진을 볼 수 있다. 본 기록은 관리 기록에 남긴다
       'admin.photo': a => { const r = find(db.requests, a.id); if (!r.pay) bad('사진과 계좌가 이미 지워졌어요.'); note('사진·계좌 확인', r.id); return { id: r.id, bank: r.pay.bank || '', no: r.pay.no || '' }; },
+      'admin.hideCheer': a => { const r = find(db.requests, a.id); r.cheerHidden = !r.cheerHidden; note(r.cheerHidden ? '한마디 숨김' : '한마디 다시 보임', r.id); return {}; },
       'admin.hideRide': a => { const x = find(db.rides, a.id); x.hidden = !x.hidden; if (!x.hidden) x.reports = []; note(x.hidden ? '카풀 숨김' : '카풀 다시 보임', x.id); return {}; },
       'admin.delete': a => {
         const r = find(db.requests, a.id);
