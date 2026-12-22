@@ -23,10 +23,47 @@ if (!fs.existsSync(SALT)) fs.writeFileSync(SALT, crypto.randomBytes(16), { mode:
 const salt = fs.readFileSync(SALT);
 // 여는 시각. 기본값 2026-12-23 0시(한국). 바꾸려면 Railway 변수 OPEN_AT에 2026-12-23T09:00:00+09:00처럼 넣기
 const openAt = Date.parse(process.env.OPEN_AT || '2026-12-23T00:00:00+09:00') || 0;
-const store = create({ openAt }, saved, {
+// 학교 메일 인증. MAIL_USER(보내는 Gmail)와 MAIL_PASS(앱 비밀번호)가 있으면 켜진다
+const E = process.env;
+let mailer = null;
+if (E.MAIL_TRANSPORT === 'json') mailer = require('nodemailer').createTransport({ jsonTransport: true });
+else if (E.MAIL_USER && E.MAIL_PASS) mailer = require('nodemailer').createTransport({ service: 'gmail', auth: { user: E.MAIL_USER, pass: E.MAIL_PASS } });
+const SCHOOL = /^[a-z0-9._%+-]{1,64}@(g\.)?skku\.edu$/;
+const store = create({ openAt, requireMail: !!mailer }, saved, {
   now: Date.now, token: n => crypto.randomBytes(n).toString('base64url')
 });
 let last = JSON.stringify(store.db);
+const codes = new Map();   // 메일 해시 → { code, exp, tries }  (메모리에만, 10분)
+const sends = new Map();   // 발송 횟수 제한
+const hitLimit = (k, max, ms) => { const t = Date.now(), a = (sends.get(k) || []).filter(x => t - x < ms); if (a.length >= max) return true; a.push(t); sends.set(k, a); if (sends.size > 20000) sends.clear(); return false; };
+const mailHash = m => crypto.createHmac('sha256', salt).update('mail:' + m).digest('base64url').slice(0, 22);
+async function authSend(args, ip) {
+  const email = String(args.email || '').trim().toLowerCase();
+  if (!SCHOOL.test(email)) return [400, { error: '@g.skku.edu 또는 @skku.edu 학교 메일만 됩니다.' }];
+  const h = mailHash(email);
+  if (hitLimit('ip|' + ip, 8, 600e3) || hitLimit('m|' + h, 3, 600e3) || hitLimit('d|' + h, 10, 86400e3)) return [429, { error: '잠시 뒤에 다시 요청해 주세요.' }];
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  codes.set(h, { code, exp: Date.now() + 600e3, tries: 0 });
+  try {
+    const info = await mailer.sendMail({
+      from: `"성균관대학교 택시비 후원창구" <${E.MAIL_USER || 'test@example.com'}>`, to: email,
+      subject: `[택시비 후원창구] 인증번호 ${code}`,
+      text: `인증번호: ${code}\n\n10분 안에 사이트에 입력해 주세요. 직접 요청하지 않았다면 이 메일은 무시하면 됩니다.`
+    });
+    if (E.MAIL_TRANSPORT === 'json') fs.writeFileSync(path.join(DIR, 'test-mail.json'), info.message);
+  } catch (e) { codes.delete(h); console.error('메일 발송 실패:', e && e.code); return [500, { error: '메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.' }]; }
+  return [200, {}];
+}
+function authVerify(args) {
+  const email = String(args.email || '').trim().toLowerCase(), h = mailHash(email), c = codes.get(h);
+  if (!c || Date.now() > c.exp) return [400, { error: '인증번호가 만료됐어요. 다시 받아 주세요.' }];
+  if (++c.tries > 5) { codes.delete(h); return [400, { error: '여러 번 틀렸어요. 인증번호를 다시 받아 주세요.' }]; }
+  const a = Buffer.from(String(args.code || '').replace(/\D/g, '').padEnd(6, 'x')), b = Buffer.from(c.code);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return [400, { error: '인증번호가 맞지 않아요.' }];
+  codes.delete(h);
+  const token = store.verify(h); save();
+  return [200, { token }];
+}
 const save = () => {
   const s = JSON.stringify(store.db);
   if (s === last) return;
@@ -97,10 +134,16 @@ const server = http.createServer((req, res) => {
         if (!admin) { t.push(Date.now()); tries.set(ip, t); }
       }
       const args = JSON.parse(body || '{}');
+      if (name === 'auth.send' || name === 'auth.verify') {
+        if (!mailer) return json(res, 400, { error: '메일 인증이 아직 켜져 있지 않아요.' });
+        if (name === 'auth.verify') { const [c, o] = authVerify(args); return json(res, c, o); }
+        return authSend(args, ip).then(([c, o]) => json(res, c, o)).catch(() => json(res, 500, { error: '메일을 보내지 못했어요.' }));
+      }
       let photo = null;
       if (name === 'taxi.add') { photo = readPhoto(args.photo); args.photo = !!photo; }
       const dev = String(req.headers['x-device'] || '').replace(/[^\w-]/g, '').slice(0, 32);
-      const out = store.run(name, args, { ip, dev, admin });
+      const mail = store.mailOf(String(req.headers['x-auth'] || ''));
+      const out = store.run(name, args, { ip, dev, admin, mail });
       if (photo) {
         try { fs.writeFileSync(pic(out.id), photo, { mode: 0o600 }); }
         catch (e) { store.db.requests = store.db.requests.filter(r => r.id !== out.id); throw e; }
@@ -121,4 +164,4 @@ const server = http.createServer((req, res) => {
   });
 });
 server.requestTimeout = 30000;
-server.listen(PORT, () => console.log('listening on ' + PORT + (KEY.length < 12 ? ' (ADMIN_KEY 12자 이상 필요)' : '')));
+server.listen(PORT, () => console.log('listening on ' + PORT + (KEY.length < 12 ? ' (ADMIN_KEY 12자 이상 필요)' : '') + (mailer ? ' (학교 메일 인증 켜짐)' : ' (학교 메일 인증 꺼짐)')));

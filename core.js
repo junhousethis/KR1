@@ -12,7 +12,8 @@
   const DEFAULTS = {
     taxiMax: 30000,     // 택시비 요청 1건 상한(원)
     totalCap: 9500000,  // 확인된 총액이 여기 닿으면 새 요청 중단 (1천만원 등록 기준 아래)
-    openAt: 0           // 이 시각(ms) 전에는 글을 못 올림. server.js가 OPEN_AT으로 넣는다
+    openAt: 0,          // 이 시각(ms) 전에는 글을 못 올림. server.js가 OPEN_AT으로 넣는다
+    requireMail: false  // 택시비 요청에 학교 메일 인증 필요 여부. server.js가 메일 설정이 있으면 켠다
   };
 
   class Bad extends Error {}
@@ -44,7 +45,7 @@
 
   function create(options, saved, tools) {
     const cfg = { ...DEFAULTS, ...options };
-    const db = { requests: [], rides: [], strikes: {}, log: [], closed: false, ...saved };
+    const db = { requests: [], rides: [], strikes: {}, log: [], verified: {}, closed: false, ...saved };
     for (const x of db.rides) x.joins = x.joins || [];
     const who = ctx => (ctx.ip || '') + '|' + (ctx.dev || '');
     const { now, token } = tools;
@@ -77,12 +78,13 @@
         if (r.pay && t - r.at > KEEP) { delete r.pay; if (r.status !== 'sent') r.status = 'closed'; }
       }
       db.rides = db.rides.filter(x => t - x.at < KEEP && t < x.leave + 2 * 3600e3);
+      for (const k in db.verified) if (t - db.verified[k].at > KEEP) delete db.verified[k];
       if (db.log.length && t - db.log[0].at > KEEP) db.log = db.log.filter(l => t - l.at < KEEP);
     }
 
     const acts = {
       state: () => ({
-        now: now(), taxiMax: cfg.taxiMax, closed: shut(), openAt: cfg.openAt,
+        now: now(), taxiMax: cfg.taxiMax, closed: shut(), openAt: cfg.openAt, requireMail: !!cfg.requireMail,
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
           .map(({ id, name, from, to, amount, status, until, at }) => ({ id, name, from, to, amount, status, until, at })),
         taxi: { count: done().length, sum: total() },
@@ -100,6 +102,11 @@
           pay: payInfo(a)
         };
         if (a.photo !== true) bad('학교까지 탄 택시 사진을 올려 주세요.');
+        if (cfg.requireMail) {
+          if (!ctx.mail) bad('학교 메일 인증을 먼저 해 주세요.');
+          if (db.requests.some(x => x.mail === ctx.mail && x.status !== 'closed')) bad('학교 메일 하나당 요청은 1건만 할 수 있어요.');
+          r.mail = ctx.mail;
+        }
         // 연속 클릭으로 같은 요청이 두 번 들어오는 것 막기
         if (db.requests.some(x => x.by === who(ctx) && x.status === 'open' && x.amount === r.amount && now() - x.at < 60e3)) bad('방금 같은 요청을 올렸어요.');
         r.by = who(ctx);
@@ -187,14 +194,17 @@
       'admin.deleteRide': a => { const x = find(db.rides, a.id); db.rides.splice(db.rides.indexOf(x), 1); note('카풀 삭제', x.id); return {}; },
       'admin.close': () => { db.closed = !db.closed; note(db.closed ? '전체 마감' : '마감 풀기'); return {}; },
       'admin.wipe': () => {
-        db.strikes = {};
-        for (const r of db.requests) { delete r.pay; delete r.claim; delete r.sender; if (r.status !== 'done') r.status = 'closed'; }
+        db.strikes = {}; db.verified = {};
+        for (const r of db.requests) { delete r.pay; delete r.claim; delete r.sender; delete r.mail; if (r.status !== 'done') r.status = 'closed'; }
         db.rides = []; db.closed = true; note('행사 끝, 정보 전체 삭제'); return {};
       }
     };
 
     return {
       db, Bad,
+      // 학교 메일 인증: 메일 주소는 해시(mail)로만 다루고, 브라우저에는 토큰을 준다
+      verify(mail) { sweep(); const t = token(24); db.verified[t] = { mail, at: now() }; return t; },
+      mailOf(t) { const v = t && Object.prototype.hasOwnProperty.call(db.verified, t) && db.verified[t]; return v && now() - v.at < KEEP ? v.mail : ''; },
       run(name, args, ctx = {}) {
         if (typeof name !== 'string' || !Object.prototype.hasOwnProperty.call(acts, name)) bad('없는 요청이에요.');
         if (now() < cfg.openAt && !ctx.admin && ['taxi.add', 'taxi.claim', 'ride.add', 'ride.join'].includes(name)) bad('아직 열리기 전이에요. 12월 23일 0시부터 쓸 수 있어요.');
