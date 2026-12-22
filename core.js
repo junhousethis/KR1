@@ -3,7 +3,7 @@
   if (typeof module === 'object' && module.exports) module.exports = make();
   else root.SangsoCore = make();
 })(typeof self !== 'undefined' ? self : this, function () {
-  const LOCK = 15 * 60e3, KEEP = 48 * 3600e3;
+  const LOCK = 7 * 60e3, KEEP = 48 * 3600e3;
   const PAY_HOSTS = ['qr.kakaopay.com', 'toss.me'];
   const BANKS = ['카카오뱅크', '토스뱅크', '국민', '신한', '우리', '하나', '농협', '기업', 'SC제일', '새마을', '우체국', '케이뱅크'];
   const PLACES = ['인사캠'];
@@ -68,7 +68,7 @@
     const shut = () => db.closed || total() >= cfg.totalCap;
     const owned = (list, id, t) => { const r = find(list, id); if (!t || r.owner !== t) bad('올린 브라우저에서만 할 수 있어요.'); return r; };
     const claimed = (id, t) => { const r = find(db.requests, id); if (r.status !== 'locked' || !t || r.claim !== t) bad('시간이 지나 다른 분께 넘어갔어요.'); return r; };
-    const reopen = r => { r.status = 'open'; delete r.claim; delete r.until; delete r.donor; delete r.sentAt; };
+    const reopen = r => { r.status = 'open'; delete r.lastClaim; delete r.lastSender; delete r.claim; delete r.until; delete r.donor; delete r.sentAt; };
     const report = (x, ctx) => { const w = (ctx.ip || 'x') + (ctx.dev || ''); if (!x.reports.includes(w)) x.reports.push(w); if (x.reports.length >= REPORTS) x.hidden = true; return {}; };
     const note = (act, id) => { db.log.push({ at: now(), act, id: id || '' }); if (db.log.length > 300) db.log.splice(0, db.log.length - 300); };
     const left = x => x.seats - x.joins.length;
@@ -76,7 +76,7 @@
     function sweep() {
       const t = now();
       for (const r of db.requests) {
-        if (r.status === 'locked' && r.until < t) reopen(r);
+        if (r.status === 'locked' && r.until < t) { const c = r.claim, w = r.sender; reopen(r); r.lastClaim = c; r.lastSender = w; }
         if (r.pay && t - r.at > KEEP) { delete r.pay; if (r.status !== 'sent') r.status = 'closed'; }
       }
       db.rides = db.rides.filter(x => t - x.at < KEEP && t < x.leave + 2 * 3600e3);
@@ -123,13 +123,16 @@
         if (r.hidden || r.status !== 'open') bad('방금 다른 분이 맡았어요.');
         if ((db.strikes[who(ctx)] || 0) >= 2) bad('받지 못했다는 신고가 2번 쌓여 보내기를 할 수 없어요.');
         limit(ctx, 'claim', 10, 600e3);
-        r.status = 'locked'; r.claim = token(18); r.until = now() + LOCK; r.sender = who(ctx);
+        delete r.lastClaim; delete r.lastSender; r.status = 'locked'; r.claim = token(18); r.until = now() + LOCK; r.sender = who(ctx);
         return { claim: r.claim, pay: r.pay, until: r.until };
       },
       // 사진 파일은 server.js가 따로 보관하고, 여기서는 볼 자격만 확인한다
       'taxi.photo': a => { const r = claimed(a.id, a.claim); if (!r.pay) bad('사진이 지워졌어요.'); return { id: r.id }; },
       'taxi.release': a => { reopen(claimed(a.id, a.claim)); return {}; },
-      'taxi.sent': a => { const r = claimed(a.id, a.claim); r.donor = opt(a.donor, 12, '보낸 분 이름'); r.sentAt = now(); r.status = 'sent'; return {}; },
+      'taxi.sent': a => {
+        const late = db.requests.find(x => x.id === a.id && x.status === 'open' && a.claim && x.lastClaim === a.claim);
+        if (late) { late.status = 'locked'; late.claim = a.claim; late.sender = late.lastSender; }
+        const r = claimed(a.id, a.claim); r.donor = opt(a.donor, 12, '보낸 분 이름'); r.sentAt = now(); r.status = 'sent'; return {}; },
       'taxi.received': a => {
         const r = owned(db.requests, a.id, a.owner);
         if (r.status !== 'sent') bad('아직 보냈다는 표시가 없어요.');
