@@ -135,11 +135,35 @@ const send = (res, code, type, body) => {
 };
 const json = (res, code, o) => send(res, code, 'application/json', JSON.stringify(o));
 
+function googleReturn(req, res) {
+  let body = '', over = false;
+  req.setEncoding('utf8');
+  req.on('error', () => {});
+  req.on('data', d => { if (over) return; body += d; if (body.length > 10000) over = true; });
+  req.on('end', async () => {
+    const page = (ok, msg, token) => send(res, 200, 'text/html', `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>로그인</title></head><body style="font:16px/1.6 sans-serif;padding:32px 20px;max-width:520px;margin:auto"><p>${msg}</p><p><a href="/#taxi">후원창구로 돌아가기</a></p><script>${ok ? `try{localStorage.setItem('skku-auth',${JSON.stringify(token).replace(/</g, '\\u003c')});localStorage.setItem('skku-open-ask','1')}catch(e){}location.replace('/#taxi');` : ''}</script></body></html>`);
+    if (over) return page(false, '로그인 정보가 너무 커요. 다시 시도해 주세요.');
+    const f = new URLSearchParams(body);
+    const cookie = Object.fromEntries(String(req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(p => p.length === 2));
+    if (!f.get('g_csrf_token') || f.get('g_csrf_token') !== cookie.g_csrf_token) return page(false, '로그인 확인에 실패했어요. 다시 시도해 주세요.');
+    const raw = String(req.headers['x-real-ip'] || req.socket.remoteAddress);
+    const ip = crypto.createHmac('sha256', salt).update(raw).digest('base64url').slice(0, 16);
+    if (hitLimit('g|' + ip, 30, 600e3)) return page(false, '잠시 뒤에 다시 시도해 주세요.');
+    try {
+      const [code, out] = await authGoogle({ credential: f.get('credential') });
+      if (code === 200) return page(true, '인증됐어요. 후원창구로 돌아가는 중…', out.token);
+      return page(false, out.error || '로그인을 확인하지 못했어요.');
+    } catch { return page(false, '로그인을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); }
+  });
+}
+
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (req.method === 'GET' && url === '/') return send(res, 200, 'text/html', page);
   if (req.method === 'GET' && url === '/privacy') return send(res, 200, 'text/html', privacy);
   if (req.method === 'GET' && url === '/core.js') return send(res, 200, 'text/javascript', core);
+  // 구글 로그인 리디렉트 방식: 구글이 이 주소로 폼을 보내면 확인하고 사이트로 돌려보낸다
+  if (req.method === 'POST' && url === '/auth/google') return googleReturn(req, res);
   if (req.method !== 'POST' || !url.startsWith('/api/')) return send(res, 404, 'text/plain', '없는 주소입니다.');
   if (!String(req.headers['content-type']).startsWith('application/json')) return json(res, 415, { error: '잘못된 요청이에요.' });
 

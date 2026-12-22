@@ -115,6 +115,7 @@ let store,key='',S=null,timer,busy=false,sig='';
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return {}}};
 let mine=live?load('skku-mine'):{},claims=live?load('skku-claims'):{},myRides=live?load('skku-rides'):{},joined=live?load('skku-joined'):{};
 let auth='';try{auth=live&&localStorage.getItem('skku-auth')||''}catch{}
+try{if(live&&localStorage.getItem('skku-open-ask')){localStorage.removeItem('skku-open-ask');addEventListener('load',()=>{$('ask').open=true;say('학교 계정 인증이 끝났어요. 이제 요청을 올릴 수 있어요.')})}}catch{}
 let dev='';try{dev=localStorage.getItem('skku-dev')||'';if(!dev){dev=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('skku-dev',dev)}}catch{}
 const remember=()=>{if(live)try{localStorage.setItem('skku-mine',JSON.stringify(mine));localStorage.setItem('skku-claims',JSON.stringify(claims));localStorage.setItem('skku-rides',JSON.stringify(myRides));localStorage.setItem('skku-joined',JSON.stringify(joined))}catch{}};
 
@@ -213,8 +214,7 @@ function setupGoogle(){
   const g=!!S.googleClientId;$('gArea').hidden=!g;$('mArea').hidden=g;
   if(!g||gReady)return;gReady=true;
   const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
-  s.onload=()=>{try{google.accounts.id.initialize({client_id:S.googleClientId,hd:'g.skku.edu',ux_mode:'popup',auto_select:false,
-      callback:res=>act(async()=>{const o=await call('auth.google',{credential:res.credential});auth=o.token;try{localStorage.setItem('skku-auth',auth)}catch{};sig=''},'인증됐어요. 이제 요청을 올릴 수 있어요.')});
+  s.onload=()=>{try{google.accounts.id.initialize({client_id:S.googleClientId,hd:'g.skku.edu',ux_mode:'redirect',login_uri:location.origin+'/auth/google',auto_select:false});
     google.accounts.id.renderButton($('gBtn'),{theme:'outline',size:'large',text:'signin_with',shape:'pill',width:Math.min(320,$('gBtn').clientWidth||300),locale:'ko'})}catch{say('구글 로그인을 불러오지 못했어요. 새로고침해 주세요.')}};
   s.onerror=()=>{gReady=false;say('구글 로그인을 불러오지 못했어요. 다른 브라우저로 열어 주세요.')};
   document.head.append(s);
