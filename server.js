@@ -141,7 +141,9 @@ function googleReturn(req, res) {
   req.on('error', () => {});
   req.on('data', d => { if (over) return; body += d; if (body.length > 10000) over = true; });
   req.on('end', async () => {
-    const page = (ok, msg, token) => send(res, 200, 'text/html', `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>로그인</title></head><body style="font:16px/1.6 sans-serif;padding:32px 20px;max-width:520px;margin:auto"><p>${msg}</p><p><a href="/#taxi">후원창구로 돌아가기</a></p><script>${ok ? `try{localStorage.setItem('skku-auth',${JSON.stringify(token).replace(/</g, '\\u003c')});localStorage.setItem('skku-open-ask','1')}catch(e){}location.replace('/#taxi');` : ''}</script></body></html>`);
+    const ua = String(req.headers['user-agent'] || '');
+    const kind = /KAKAOTALK|NAVER|everytime|Instagram|; wv\)/i.test(ua) ? '앱 안 브라우저' : /CriOS/.test(ua) ? '아이폰 크롬' : /SamsungBrowser/.test(ua) ? '삼성 인터넷' : /Android/.test(ua) ? '안드로이드 크롬' : /iPhone|iPad/.test(ua) ? '아이폰 사파리' : '컴퓨터';
+    const page = (ok, msg, token) => { if (!ok) console.log('구글 로그인 실패 (' + kind + '): ' + msg); return send(res, 200, 'text/html', `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>로그인</title></head><body style="font:16px/1.6 sans-serif;padding:32px 20px;max-width:520px;margin:auto"><p>${msg}</p><p><a href="/#taxi">후원창구로 돌아가기</a></p><script>${ok ? `try{localStorage.setItem('skku-auth',${JSON.stringify(token).replace(/</g, '\\u003c')});localStorage.setItem('skku-open-ask','1')}catch(e){}location.replace('/#taxi');` : ''}</script></body></html>`); };
     if (over) return page(false, '로그인 정보가 너무 커요. 다시 시도해 주세요.');
     const f = new URLSearchParams(body);
     const cookie = Object.fromEntries(String(req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(p => p.length === 2));
@@ -164,6 +166,8 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && url === '/core.js') return send(res, 200, 'text/javascript', core);
   // 구글 로그인 리디렉트 방식: 구글이 이 주소로 폼을 보내면 확인하고 사이트로 돌려보낸다
   if (req.method === 'POST' && url === '/auth/google') return googleReturn(req, res);
+  // 로그인 뒤 뒤로가기나 새로고침으로 이 주소가 다시 열리면 사이트로 돌려보낸다
+  if (req.method === 'GET' && url === '/auth/google') { res.writeHead(302, { location: '/#taxi' }); return res.end(); }
   if (req.method !== 'POST' || !url.startsWith('/api/')) return send(res, 404, 'text/plain', '없는 주소입니다.');
   if (!String(req.headers['content-type']).startsWith('application/json')) return json(res, 415, { error: '잘못된 요청이에요.' });
 
