@@ -240,7 +240,7 @@ const server = http.createServer((req, res) => {
       }
       if (name === 'taxi.photo' || name === 'admin.photo') {
         const f = pic(out.id);
-        return json(res, 200, { src: fs.existsSync(f) ? 'data:image/jpeg;base64,' + fs.readFileSync(f).toString('base64') : '' });
+        return json(res, 200, { src: fs.existsSync(f) ? 'data:image/jpeg;base64,' + fs.readFileSync(f).toString('base64') : '', ...(name === 'admin.photo' ? { bank: out.bank, no: out.no } : {}) });
       }
       save();
       json(res, 200, out);

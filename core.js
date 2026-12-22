@@ -210,7 +210,9 @@
       'admin.list': () => ({
         closed: db.closed, notice: db.notice || '',
         requests: db.requests.filter(r => r.status !== 'done' && r.status !== 'closed')
-          .map(({ id, name, from, amount, status, hidden, reports }) => ({ id, name, from, amount, status, hidden: !!hidden, reports: reports.length })),
+          .map(r => ({ id: r.id, name: r.name, from: r.from, amount: r.amount, status: r.status, hidden: !!r.hidden, reports: r.reports.length,
+            // 같은 계좌로 올라온 다른 요청 수(반으로 나눈 짝은 빼고). 한 사람이 여러 번 받는지 보는 용도
+            sameAcct: r.pay ? db.requests.filter(x => x !== r && x.pay && x.pay.no === r.pay.no && (x.splitOf || x.id) !== (r.splitOf || r.id)).length : 0 })),
         rides: db.rides.map(x => ({ id: x.id, from: x.from, left: left(x), hidden: !!x.hidden, reports: x.reports.length })),
         log: db.log.slice(-40).reverse(),
         // 송금 기록: 보냈어요가 눌린 것과 받았어요까지 끝난 것. 계좌는 넣지 않는다
@@ -220,7 +222,7 @@
       }),
       'admin.hide': a => { const r = find(db.requests, a.id); r.hidden = !r.hidden; if (!r.hidden) r.reports = []; note(r.hidden ? '요청 숨김' : '요청 다시 보임', r.id); return {}; },
       // 관리자는 맡지 않고도 이용내역 사진을 볼 수 있다. 본 기록은 관리 기록에 남긴다
-      'admin.photo': a => { const r = find(db.requests, a.id); if (!r.pay) bad('사진이 이미 지워졌어요.'); note('사진 확인', r.id); return { id: r.id }; },
+      'admin.photo': a => { const r = find(db.requests, a.id); if (!r.pay) bad('사진과 계좌가 이미 지워졌어요.'); note('사진·계좌 확인', r.id); return { id: r.id, bank: r.pay.bank || '', no: r.pay.no || '' }; },
       'admin.hideRide': a => { const x = find(db.rides, a.id); x.hidden = !x.hidden; if (!x.hidden) x.reports = []; note(x.hidden ? '카풀 숨김' : '카풀 다시 보임', x.id); return {}; },
       'admin.delete': a => {
         const r = find(db.requests, a.id);
