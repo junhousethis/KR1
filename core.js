@@ -10,7 +10,7 @@
   const REPORTS = 5;   // 서로 다른 브라우저 신고가 이만큼 쌓이면 숨김
 
   const DEFAULTS = {
-    taxiMax: 30000,     // 택시비 요청 1건 상한(원)
+    taxiMax: 50000,     // 택시비 요청 1건 상한(원)
     totalCap: 9500000,  // 확인된 총액이 여기 닿으면 새 요청 중단 (1천만원 등록 기준 아래)
     openAt: 0,          // 이 시각(ms) 전에는 글을 못 올림. server.js가 OPEN_AT으로 넣는다
     requireMail: false, // 택시비 요청에 학교 계정 인증 필요 여부. server.js가 켠다
