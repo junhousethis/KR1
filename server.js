@@ -22,7 +22,7 @@ const SALT = path.join(DIR, 'salt');
 if (!fs.existsSync(SALT)) fs.writeFileSync(SALT, crypto.randomBytes(16), { mode: 0o600 });
 const salt = fs.readFileSync(SALT);
 // 여는 시각. 기본값 2026-12-23 0시(한국). 바꾸려면 Railway 변수 OPEN_AT에 2026-12-23T09:00:00+09:00처럼 넣기
-const openAt = Date.parse(process.env.OPEN_AT || '2026-12-23T00:00:00+09:00') || 0;
+const openAt = Date.parse(process.env.OPEN_AT || '2026-12-22T00:00:00+09:00') || 0;
 // 학교 메일 인증. Railway 무료·체험 플랜은 SMTP(Gmail 비밀번호 방식)를 막기 때문에
 // Brevo의 HTTPS API로 보낸다. BREVO_KEY와 MAIL_FROM(Brevo에서 인증한 보내는 주소)이 있으면 켜진다.
 const E = process.env;

@@ -11,7 +11,7 @@
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
 main{max-width:520px;margin:auto;padding:26px 16px 40px}
-h1{font-size:25px;line-height:1.3;margin:0;font-weight:700}p{margin:0}.m{color:var(--mute);font-size:14px}
+h1{font-size:25px;line-height:1.3;margin:0;font-weight:700}p{margin:0}.m{color:var(--mute);font-size:14px}.msg{font-size:14px;margin-top:4px;word-break:break-all}
 button,input,select{font:inherit;color:inherit}
 button,.b{min-height:50px;border:0;border-radius:12px;padding:0 18px;font-weight:600;background:var(--g);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
 .w{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #cfd6d2}.t{background:none;color:var(--mute);font-weight:400;font-size:14px;padding:0 6px;min-height:44px}
@@ -66,7 +66,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
 
   <section id="taxi">
     <p class="note"><b>후원하는 분께</b> ‘보내기’를 누르면 송금창이 떠요. 15분 안에 보내고 ‘보냈어요’를 눌러 주세요. 여러 건 보내도 돼요. <span id="verifyNote">요청한 사람이 재학생인지는 확인하지 못해요.</span> 금액이 이상하면 보내지 말고 신고해 주세요.</p>
-    <details id="ask"><summary>택시비 요청하기 (학생)</summary>
+    <details id="ask"><summary>교통비 요청하기 (학생) · 택시·기차·버스</summary>
       <form id="fTaxi">
         <div id="authBox" hidden style="display:grid;gap:10px;background:var(--tint);border-radius:12px;padding:14px">
           <b style="font-size:15px">먼저 학교 계정으로 재학생 인증을 해 주세요</b>
@@ -79,14 +79,16 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
         </div>
         <p class="m" id="authOk" hidden style="color:var(--g);font-weight:600">학교 메일 인증 완료</p>
         <div class="two"><label>닉네임<input id="tName" maxlength="10" required autocomplete="off"></label><label>금액<input id="tAmt" inputmode="numeric" required placeholder="최대 50,000" autocomplete="off"></label></div>
-        <label>출발 (동네만)<input id="tFrom" maxlength="20" required placeholder="예: 노원" autocomplete="off"></label>
-        <label>인사캠까지 탄 택시 사진<input id="tPhoto" type="file" accept="image/*" required><span class="m" style="font-weight:400">카카오T 이용내역이나 영수증 캡처. 요금과 도착지가 보여야 하고, 집 주소는 가려 주세요. 보내기를 누른 사람에게만 보여요.</span></label>
+        <label>출발 (동네만)<input id="tFrom" maxlength="20" required placeholder="예: 노원, 대전역" autocomplete="off"></label>
+        <label>인사캠까지 온 이용내역 사진<input id="tPhoto" type="file" accept="image/*" required><span class="m" style="font-weight:400">택시는 카카오T 이용내역이나 영수증, 기차·버스는 승차권이나 결제 내역 캡처. 요금이 보여야 하고, 집 주소는 가려 주세요. 보내기를 누른 사람에게만 보여요.</span></label>
         <img id="tPrev" alt="올린 사진 미리보기" hidden style="max-height:160px;border-radius:10px;justify-self:start">
+        <label>선배님께 한마디 (선택)<input id="tMsg" maxlength="60" placeholder="예: 덕분에 올 수 있었습니다. 끝까지 자리 지키겠습니다!" autocomplete="off"></label>
         <div class="two" id="acctIn"><label>은행<select id="tBank"></select></label><label>계좌번호<input id="tNo" inputmode="numeric" autocomplete="off"></label></div>
         <button id="tBtn">요청 올리기</button>
         <p class="m">인사캠에 도착한 뒤 올려 주세요. 같이 탔다면 내 몫만 청구해 주세요. 계좌는 ‘보내기’를 누른 사람에게만 보이고, 돈을 받으면 지워져요. 지금 쓰는 브라우저에서만 관리할 수 있어요.</p>
       </form></details>
-    <p class="m" id="taxiSum" style="margin-top:16px"></p>
+    <p id="waiting" style="margin-top:16px;font-size:17px;font-weight:700"></p>
+    <p class="m" id="taxiSum"></p>
     <ul id="reqs"><li class="m">불러오는 중…</li></ul>
   </section>
 
@@ -153,17 +155,18 @@ function openSheet(amount,sub,pay,extra,done,cancel){
   sheet.replaceChildren(el('h2',{},won(amount)),el('p',{className:'m'},sub),ways,el('div',{className:'stack'},extra,btn('보냈어요',done,'w'),btn(cancel?'안 보낼래요':'닫기',()=>{sheet.close();cancel?.()},'t')));
   if(!sheet.open)sheet.showModal();
 }
-function sendTaxi(r){const c=claims[r.id],img=el('img',{alt:'학생이 올린 택시 사진'});img.style.cssText='width:100%;max-height:42vh;object-fit:contain;border-radius:12px;background:#f4f6f5;margin-top:14px';
+function sendTaxi(r){const c=claims[r.id],img=el('img',{alt:'학생이 올린 이용내역 사진'}),dn=el('input',{maxLength:12,placeholder:'예: 07학번 선배 (비우면 익명의 선배)',autocomplete:'off'}),dl=el('label',{},'보낸 분 이름 (선택)',dn);img.style.cssText='width:100%;max-height:42vh;object-fit:contain;border-radius:12px;background:#f4f6f5;margin-top:14px';
   call('taxi.photo',{id:r.id,claim:c.claim}).then(o=>{if(o.src)img.src=o.src;else img.replaceWith(el('p',{className:'m'},'사진을 불러오지 못했어요.'))}).catch(e=>img.replaceWith(el('p',{className:'m'},e.message)));
-  openSheet(r.amount,`${r.name}, ${r.from}에서 인사캠까지. 사진 요금이 맞는지 보고 보내 주세요.`,c.pay,img,
-    ()=>act(async()=>{await call('taxi.sent',{id:r.id,claim:c.claim});delete claims[r.id];sheet.close()},'고마워요. 학생이 받았다고 확인하면 반영돼요.'),
+  openSheet(r.amount,`${r.name}, ${r.from}에서 인사캠까지. 사진 요금이 맞는지 보고 보내 주세요.`,c.pay,el('div',{className:'stack'},img,dl),
+    ()=>act(async()=>{await call('taxi.sent',{id:r.id,claim:c.claim,donor:dn.value});delete claims[r.id];sheet.close()},'고마워요. 학생이 받았다고 확인하면 반영돼요.'),
     ()=>act(async()=>{await call('taxi.release',{id:r.id,claim:c.claim});delete claims[r.id]}))}
 
 function draw(){
+  $('waiting').textContent=`도움을 기다리는 후배 ${S.waiting||0}명`;
   $('taxiSum').textContent=S.taxi.count?`지금까지 ${S.taxi.count}건, ${won(S.taxi.sum)}이 전달됐어요.`:'';
   const rank=r=>claims[r.id]?0:mine[r.id]?1:r.status==='open'?2:3;
   const rows=[...S.requests].sort((a,b)=>rank(a)-rank(b)||a.at-b.at);
-  $('reqs').replaceChildren(...(rows.length?rows.map(r=>{const own=mine[r.id],c=claims[r.id],li=el('li',{},el('div',{},el('strong',{},won(r.amount)),el('div',{className:'m'},`${r.name}${own?' (나)':''}, ${r.from}에서`)));
+  $('reqs').replaceChildren(...(rows.length?rows.map(r=>{const own=mine[r.id],c=claims[r.id],li=el('li',{},el('div',{},el('strong',{},won(r.amount)),el('div',{className:'m'},`${r.name}${own?' (나)':''}, ${r.from}에서`),r.msg?el('div',{className:'msg'},`“${r.msg}”`):'',r.status==='sent'?el('div',{className:'m',style:'color:var(--g);font-weight:600'},`${r.donor||'익명의 선배'}님이 보냈어요`):''));
     if(own){
       if(r.status==='sent')li.append(el('div',{className:'x'},btn('받았어요',()=>act(async()=>{await call('taxi.received',{id:r.id,owner:own});delete mine[r.id]},'계좌 정보를 지웠어요.')),btn('안 들어왔어요',()=>act(()=>call('taxi.missing',{id:r.id,owner:own}),'다시 올렸어요. 보낸 척한 사람은 2번이면 막혀요.'),'w')));
       else li.append(r.status==='locked'?el('span',{className:'m'},'송금 중'):btn('지우기',()=>act(async()=>{await call('taxi.cancel',{id:r.id,owner:own});delete mine[r.id]},'지웠어요.'),'w'));
@@ -235,8 +238,8 @@ $('aSend').onclick=()=>act(async()=>{await call('auth.send',{email:$('aMail').va
 $('aOk').onclick=()=>act(async()=>{const o=await call('auth.verify',{email:$('aMail').value,code:$('aCode').value});auth=o.token;try{localStorage.setItem('skku-auth',auth)}catch{};$('aCode').value='';sig=''},'인증됐어요. 이제 요청을 올릴 수 있어요.');
 $('fTaxi').onsubmit=e=>{e.preventDefault();const f=e.target,p={bank:$('tBank').value,no:$('tNo').value};
   if(S.requireMail&&!auth)return say('학교 메일 인증을 먼저 해 주세요.');
-  if(!photo)return say('학교까지 탄 택시 사진을 올려 주세요.');
-  act(async()=>{const r=await call('taxi.add',{name:$('tName').value,from:$('tFrom').value,amount:num($('tAmt').value),photo,...p});mine[r.id]=r.owner;f.reset();photo='';$('tPrev').hidden=true;$('ask').open=false},'요청을 올렸어요.')};
+  if(!photo)return say('인사캠까지 온 이용내역 사진을 올려 주세요.');
+  act(async()=>{const r=await call('taxi.add',{name:$('tName').value,from:$('tFrom').value,msg:$('tMsg').value,amount:num($('tAmt').value),photo,...p});mine[r.id]=r.owner;f.reset();photo='';$('tPrev').hidden=true;$('ask').open=false},'요청을 올렸어요.')};
 
 // 520 → 오후 5:20. 전부 오후로 보고, 12는 낮 12시
 const pm=v=>{const d=String(v).replace(/\D/g,'');if(!d||d.length>4)return null;const h=+(d.length<=2?d:d.slice(0,-2)),m=d.length<=2?0:+d.slice(-2);if(h<1||h>12||m>59)return null;return {h:h===12?12:h+12,m}};

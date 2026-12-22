@@ -25,6 +25,7 @@
     if (s.length > max) bad(label + '은(는) ' + max + '자까지 됩니다.');
     return s;
   };
+  const opt = (v, max, label) => (String(v ?? '').trim() ? text(v, max, label) : '');
   const int = (v, min, max, msg) => {
     const n = Number(v);
     if (!Number.isInteger(n) || n < min || n > max) bad(msg);
@@ -67,7 +68,7 @@
     const shut = () => db.closed || total() >= cfg.totalCap;
     const owned = (list, id, t) => { const r = find(list, id); if (!t || r.owner !== t) bad('올린 브라우저에서만 할 수 있어요.'); return r; };
     const claimed = (id, t) => { const r = find(db.requests, id); if (r.status !== 'locked' || !t || r.claim !== t) bad('시간이 지나 다른 분께 넘어갔어요.'); return r; };
-    const reopen = r => { r.status = 'open'; delete r.claim; delete r.until; };
+    const reopen = r => { r.status = 'open'; delete r.claim; delete r.until; delete r.donor; };
     const report = (x, ctx) => { const w = (ctx.ip || 'x') + (ctx.dev || ''); if (!x.reports.includes(w)) x.reports.push(w); if (x.reports.length >= REPORTS) x.hidden = true; return {}; };
     const note = (act, id) => { db.log.push({ at: now(), act, id: id || '' }); if (db.log.length > 300) db.log.splice(0, db.log.length - 300); };
     const left = x => x.seats - x.joins.length;
@@ -87,7 +88,8 @@
       state: () => ({
         now: now(), taxiMax: cfg.taxiMax, closed: shut(), openAt: cfg.openAt, requireMail: !!cfg.requireMail, googleClientId: cfg.googleClientId || '', notice: db.notice || '',
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
-          .map(({ id, name, from, to, amount, status, until, at }) => ({ id, name, from, to, amount, status, until, at })),
+          .map(({ id, name, from, to, amount, status, until, at, msg, donor }) => ({ id, name, from, to, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '' })),
+        waiting: db.requests.filter(r => !r.hidden && ['open', 'locked'].includes(r.status)).length,
         taxi: { count: done().length, sum: total() },
         rides: db.rides.filter(x => !x.hidden).sort((a, b) => a.leave - b.leave)
           .map(x => ({ id: x.id, from: x.from, to: x.to, leave: x.leave, seats: x.seats, left: left(x), closed: !!x.closed || left(x) <= 0 }))
@@ -100,9 +102,10 @@
           id: token(6), owner: token(18), at: now(), status: 'open', reports: [],
           name: text(a.name, 10, '닉네임'), from: text(a.from, 20, '출발지'), to: place(a.to),
           amount: int(a.amount, 1000, cfg.taxiMax, '금액은 1,000원부터 ' + cfg.taxiMax.toLocaleString('ko-KR') + '원까지 됩니다.'),
+          msg: opt(a.msg, 60, '한마디'),
           pay: payInfo(a)
         };
-        if (a.photo !== true) bad('학교까지 탄 택시 사진을 올려 주세요.');
+        if (a.photo !== true) bad('인사캠까지 온 택시·기차·버스 이용내역 사진을 올려 주세요.');
         if (cfg.requireMail) {
           if (!ctx.mail) bad('학교 메일 인증을 먼저 해 주세요.');
           if (db.requests.some(x => x.mail === ctx.mail && x.status !== 'closed')) bad('학교 메일 하나당 요청은 1건만 할 수 있어요.');
@@ -126,11 +129,11 @@
       // 사진 파일은 server.js가 따로 보관하고, 여기서는 볼 자격만 확인한다
       'taxi.photo': a => { const r = claimed(a.id, a.claim); if (!r.pay) bad('사진이 지워졌어요.'); return { id: r.id }; },
       'taxi.release': a => { reopen(claimed(a.id, a.claim)); return {}; },
-      'taxi.sent': a => { claimed(a.id, a.claim).status = 'sent'; return {}; },
+      'taxi.sent': a => { const r = claimed(a.id, a.claim); r.donor = opt(a.donor, 12, '보낸 분 이름'); r.status = 'sent'; return {}; },
       'taxi.received': a => {
         const r = owned(db.requests, a.id, a.owner);
         if (r.status !== 'sent') bad('아직 보냈다는 표시가 없어요.');
-        r.status = 'done'; delete r.pay; delete r.claim; delete r.sender; return {};
+        r.status = 'done'; delete r.pay; delete r.claim; delete r.sender; delete r.donor; return {};
       },
       // 학생이 못 받았다고 하면 보낸 척한 사람에게 경고 1번. 2번이면 보내기를 막는다
       'taxi.missing': a => {
