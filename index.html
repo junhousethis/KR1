@@ -70,7 +70,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
       <form id="fTaxi">
         <div id="authBox" hidden style="display:grid;gap:10px;background:var(--tint);border-radius:12px;padding:14px">
           <b style="font-size:15px">먼저 학교 계정으로 재학생 인증을 해 주세요</b>
-          <div id="gArea" hidden style="display:grid;gap:8px"><div id="inApp" hidden style="display:grid;gap:8px"><b style="font-size:15px">이 앱 안에서는 구글 로그인이 막혀 있어요</b><span class="m">아래 버튼으로 사파리·크롬에서 열어 주세요.</span><a class="b" id="openOut" href="#">사파리로 열기</a><button type="button" class="w" id="copyUrl">주소 복사</button></div><div id="gBtn" style="min-height:44px"></div><span class="m">@g.skku.edu 학교 구글 계정으로 로그인해 주세요. 에타 앱 안에서 로그인이 안 되면 오른쪽 위 메뉴에서 ‘다른 브라우저로 열기’(사파리·크롬)를 눌러 주세요.</span></div>
+          <div id="gArea" hidden style="display:grid;gap:8px"><div id="inApp" hidden style="display:grid;gap:8px"><b style="font-size:15px">이 앱 안에서는 구글 로그인이 막혀 있어요</b><span class="m">아래 버튼으로 사파리·크롬에서 열어 주세요.</span><a class="b" id="openOut" href="#">사파리로 열기</a><button type="button" class="w" id="copyUrl">주소 복사</button></div><div id="gBtn" style="min-height:44px"></div><span class="m" id="gNote">@g.skku.edu 학교 구글 계정으로 로그인해 주세요. 에타 앱 안에서 로그인이 안 되면 오른쪽 위 메뉴에서 ‘다른 브라우저로 열기’(사파리·크롬)를 눌러 주세요.</span></div>
           <div id="mArea" style="display:grid;gap:10px">
           <div class="two" style="grid-template-columns:1fr auto"><label>학교 메일<input id="aMail" type="email" inputmode="email" placeholder="학번@g.skku.edu" autocomplete="email"></label><button type="button" id="aSend" style="align-self:end">인증번호 받기</button></div>
           <div class="two" id="aCodeRow" hidden style="grid-template-columns:1fr auto"><label>인증번호 6자리<input id="aCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><button type="button" id="aOk" style="align-self:end">확인</button></div>
@@ -171,7 +171,7 @@ function draw(){
     else if(r.status==='open')li.append(el('div',{},btn('신고',()=>act(()=>call('taxi.report',{id:r.id}),'신고했어요.'),'t'),btn('보내기',()=>act(async()=>{claims[r.id]=await call('taxi.claim',{id:r.id});sendTaxi(r)}))));
     else li.append(el('span',{className:'m'},r.status==='locked'?'송금 중':'확인 중'));
     return li}):[el('li',{},'지금 올라온 요청이 없어요.')]));
-  const needAuth=S.requireMail&&!auth;$('noticeBox').textContent=S.notice||'';$('noticeBox').hidden=!S.notice;if(needAuth)setupGoogle();$('verifyNote').textContent=S.requireMail?'요청한 학생은 학교 계정으로 인증했어요.':'요청한 사람이 재학생인지는 확인하지 못해요.';$('authBox').hidden=!needAuth;$('authOk').hidden=!(S.requireMail&&auth);const soon=S.openAt>S.now;$('tBtn').disabled=$('rBtn').disabled=S.closed||soon;$('closedNote').hidden=!S.closed;$('soonNote').hidden=!soon;
+  const needAuth=S.requireMail&&!auth;$('noticeBox').textContent=S.notice||'';$('noticeBox').hidden=!S.notice;if(needAuth)setupGoogle();$('verifyNote').textContent=S.requireMail?'요청한 학생은 학교 계정으로 인증했어요.':'요청한 사람이 재학생인지는 확인하지 못해요.';$('authBox').hidden=!needAuth;$('authOk').hidden=!(S.requireMail&&auth);const soon=S.openAt>S.now;$('tBtn').disabled=$('rBtn').disabled=S.closed||soon;$('closedNote').hidden=!S.closed||soon;$('soonNote').hidden=!soon;
   drawRides();
 }
 // 같이 타기: 시간별(30분 단위) 또는 지역별로 묶어 보기
@@ -215,7 +215,7 @@ const UA=navigator.userAgent,isAndroid=/Android/i.test(UA);
 const inApp=/NAVER|KAKAOTALK|Instagram|FBAN|FBAV|Line\/|GSA\/|DaumApps|everytime|; wv\)|SamsungBrowser\/.*CrossApp/i.test(UA)||(/iPhone|iPad/.test(UA)&&!/Safari\//.test(UA)&&!/CriOS|FxiOS|EdgiOS/.test(UA));
 function setupGoogle(){
   const g=!!S.googleClientId;$('gArea').hidden=!g;$('mArea').hidden=g;
-  if(g&&inApp){$('inApp').hidden=false;$('gBtn').hidden=true;
+  if(g&&inApp){$('inApp').hidden=false;$('gBtn').hidden=true;$('gNote').hidden=true;
     const u=location.origin+'/#taxi';
     $('openOut').textContent=isAndroid?'크롬으로 열기':'사파리로 열기';
     $('openOut').href=isAndroid?'intent://'+location.host+'/#taxi#Intent;scheme=https;package=com.android.chrome;end':'x-safari-'+u;

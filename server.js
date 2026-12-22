@@ -181,12 +181,13 @@ const server = http.createServer((req, res) => {
     try {
       const name = url.slice(5);
       let key = ''; try { key = decodeURIComponent(req.headers['x-admin-key'] || ''); } catch {}
+      // 관리자 열쇠: 관리자 기능은 꼭 필요하고, 다른 요청에서도 맞으면 열리기 전 테스트를 허용한다.
+      // 틀린 열쇠는 어느 요청에서든 같은 한도(10분에 10번)로 센다.
       let admin = false;
-      if (name.startsWith('admin.')) {
+      if (name.startsWith('admin.') || key) {
         const t = (tries.get(ip) || []).filter(x => Date.now() - x < 600e3);
-        if (t.length >= 10) return json(res, 429, { error: '10분 뒤에 다시 시도해 주세요.' });
-        admin = isAdmin(key);
-        if (!admin) { t.push(Date.now()); tries.set(ip, t); }
+        if (t.length >= 10) { if (name.startsWith('admin.')) return json(res, 429, { error: '10분 뒤에 다시 시도해 주세요.' }); }
+        else { admin = isAdmin(key); if (!admin && key) { t.push(Date.now()); tries.set(ip, t); } }
       }
       const args = JSON.parse(body || '{}');
       if (name === 'auth.google') {
