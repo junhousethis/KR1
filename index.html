@@ -99,7 +99,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
       <div id="admBody" hidden>
         <h3>공지</h3><form id="fNotice"><label>사이트 맨 위에 보일 공지 (비우면 내려가요)<textarea id="nText" maxlength="300" rows="3" style="width:100%;border:1px solid #cfd6d2;border-radius:12px;padding:10px 14px;font:inherit;font-size:16px"></textarea></label><button>공지 저장</button></form>
         <div class="x"><button type="button" id="aClose" class="w">마감하기</button><button type="button" id="aWipe" class="w">행사 끝, 정보 지우기</button></div>
-        <h3>택시비 요청</h3><ul id="aReq"></ul><h3>카풀 글</h3><ul id="aRide"></ul><h3>관리 기록</h3><ul id="aLog"></ul></div>
+        <h3>송금 기록</h3><p class="m" id="aPaidSum"></p><ul id="aPaid"></ul><h3>택시비 요청</h3><ul id="aReq"></ul><h3>카풀 글</h3><ul id="aRide"></ul><h3>관리 기록</h3><ul id="aLog"></ul></div>
     </details>
   </footer>
 </main>
@@ -254,6 +254,9 @@ async function admin(){const a=await call('admin.list');$('admBody').hidden=fals
   const row=(t,id,hidden,hide,del)=>el('li',{},el('span',{},t),el('div',{className:'x'},btn(hidden?'다시 보이기':'숨기기',go(hide,id,'바꿨어요.'),'w'),btn('삭제',go(del,id,'삭제했어요.'),'w')));
   $('aReq').replaceChildren(...(a.requests.length?a.requests.map(r=>row(`${r.name}, ${r.from}, ${won(r.amount)}, 신고 ${r.reports}${r.hidden?', 숨김':''}`,r.id,r.hidden,'admin.hide','admin.delete')):none()));
   $('aRide').replaceChildren(...(a.rides.length?a.rides.map(x=>row(`${x.from}, 남은 자리 ${x.left}, 신고 ${x.reports}${x.hidden?', 숨김':''}`,x.id,x.hidden,'admin.hideRide','admin.deleteRide')):none()));
+  {const t=x=>x?new Date(x).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'',P=a.paid||[],D=P.filter(x=>x.status==='done'),W=P.filter(x=>x.status==='sent'),sum=l=>won(l.reduce((s,x)=>s+x.amount,0));
+  $('aPaidSum').textContent=`받음 확인 ${D.length}건 ${sum(D)} · 보냈다고만 한 것 ${W.length}건 ${sum(W)}`;
+  $('aPaid').replaceChildren(...(P.length?P.map(x=>el('li',{},el('div',{},el('strong',{},won(x.amount)),el('div',{className:'m'},`${x.name}, ${x.from}에서 ← ${x.donor||'익명의 선배'}`),el('div',{className:'m'},x.status==='done'?`받음 확인 ${t(x.doneAt)||'(시각 기록 전)'}`:`보냈어요 ${t(x.sentAt)} · 학생 확인 대기`)))):none()))}
   $('aLog').replaceChildren(...(a.log.length?a.log.map(l=>el('li',{className:'m'},`${new Date(l.at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})} ${l.act}`)):none()))}
 $('fNotice').onsubmit=e=>{e.preventDefault();act(async()=>{await call('admin.notice',{text:$('nText').value});await admin()},$('nText').value.trim()?'공지를 올렸어요.':'공지를 내렸어요.')};
 $('aClose').onclick=()=>act(async()=>{await call('admin.close');await admin()},'바꿨어요.');

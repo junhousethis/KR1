@@ -68,7 +68,7 @@
     const shut = () => db.closed || total() >= cfg.totalCap;
     const owned = (list, id, t) => { const r = find(list, id); if (!t || r.owner !== t) bad('올린 브라우저에서만 할 수 있어요.'); return r; };
     const claimed = (id, t) => { const r = find(db.requests, id); if (r.status !== 'locked' || !t || r.claim !== t) bad('시간이 지나 다른 분께 넘어갔어요.'); return r; };
-    const reopen = r => { r.status = 'open'; delete r.claim; delete r.until; delete r.donor; };
+    const reopen = r => { r.status = 'open'; delete r.claim; delete r.until; delete r.donor; delete r.sentAt; };
     const report = (x, ctx) => { const w = (ctx.ip || 'x') + (ctx.dev || ''); if (!x.reports.includes(w)) x.reports.push(w); if (x.reports.length >= REPORTS) x.hidden = true; return {}; };
     const note = (act, id) => { db.log.push({ at: now(), act, id: id || '' }); if (db.log.length > 300) db.log.splice(0, db.log.length - 300); };
     const left = x => x.seats - x.joins.length;
@@ -129,11 +129,11 @@
       // 사진 파일은 server.js가 따로 보관하고, 여기서는 볼 자격만 확인한다
       'taxi.photo': a => { const r = claimed(a.id, a.claim); if (!r.pay) bad('사진이 지워졌어요.'); return { id: r.id }; },
       'taxi.release': a => { reopen(claimed(a.id, a.claim)); return {}; },
-      'taxi.sent': a => { const r = claimed(a.id, a.claim); r.donor = opt(a.donor, 12, '보낸 분 이름'); r.status = 'sent'; return {}; },
+      'taxi.sent': a => { const r = claimed(a.id, a.claim); r.donor = opt(a.donor, 12, '보낸 분 이름'); r.sentAt = now(); r.status = 'sent'; return {}; },
       'taxi.received': a => {
         const r = owned(db.requests, a.id, a.owner);
         if (r.status !== 'sent') bad('아직 보냈다는 표시가 없어요.');
-        r.status = 'done'; delete r.pay; delete r.claim; delete r.sender; delete r.donor; return {};
+        r.status = 'done'; r.doneAt = now(); delete r.pay; delete r.claim; delete r.sender; return {};
       },
       // 학생이 못 받았다고 하면 보낸 척한 사람에게 경고 1번. 2번이면 보내기를 막는다
       'taxi.missing': a => {
@@ -186,7 +186,11 @@
         requests: db.requests.filter(r => r.status !== 'done' && r.status !== 'closed')
           .map(({ id, name, from, amount, status, hidden, reports }) => ({ id, name, from, amount, status, hidden: !!hidden, reports: reports.length })),
         rides: db.rides.map(x => ({ id: x.id, from: x.from, left: left(x), hidden: !!x.hidden, reports: x.reports.length })),
-        log: db.log.slice(-40).reverse()
+        log: db.log.slice(-40).reverse(),
+        // 송금 기록: 보냈어요가 눌린 것과 받았어요까지 끝난 것. 계좌는 넣지 않는다
+        paid: db.requests.filter(r => r.status === 'sent' || r.status === 'done')
+          .map(r => ({ name: r.name, from: r.from, amount: r.amount, donor: r.donor || '', status: r.status, sentAt: r.sentAt || 0, doneAt: r.doneAt || 0, at: r.at }))
+          .sort((x, y) => (y.doneAt || y.sentAt || y.at) - (x.doneAt || x.sentAt || x.at))
       }),
       'admin.hide': a => { const r = find(db.requests, a.id); r.hidden = !r.hidden; if (!r.hidden) r.reports = []; note(r.hidden ? '요청 숨김' : '요청 다시 보임', r.id); return {}; },
       'admin.hideRide': a => { const x = find(db.rides, a.id); x.hidden = !x.hidden; if (!x.hidden) x.reports = []; note(x.hidden ? '카풀 숨김' : '카풀 다시 보임', x.id); return {}; },
