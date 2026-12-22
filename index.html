@@ -42,6 +42,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
 .motto .rd{font-size:12px;letter-spacing:.12em;opacity:.75;margin-top:4px}
 .motto .ko{font-family:"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif;font-size:14.5px;line-height:1.5;margin-top:10px}
 .motto figcaption{font-size:12px;opacity:.7;margin-top:6px}
+#noticeBox b{font-weight:700}#noticeBox mark{background:linear-gradient(transparent 45%,#ffd84d 45%);color:inherit;padding:0 2px}
 #msg{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:12px;width:max-content;max-width:calc(100vw - 32px);z-index:9;margin:0;border:0}
 </style>
 </head>
@@ -109,7 +110,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
     <details id="adm"><summary>관리자</summary>
       <form id="fKey"><label>관리자 열쇠<input id="adminPassword" type="password" autocomplete="off"></label><button>열기</button></form>
       <div id="admBody" hidden>
-        <h3>공지</h3><form id="fNotice"><label>사이트 맨 위에 보일 공지 (비우면 내려가요)<textarea id="nText" maxlength="300" rows="3" style="width:100%;border:1px solid #cfd6d2;border-radius:12px;padding:10px 14px;font:inherit;font-size:16px"></textarea></label><button>공지 저장</button></form>
+        <h3>공지</h3><form id="fNotice"><label>사이트 맨 위에 보일 공지 (비우면 내려가요)<span class="m" style="font-weight:400">**굵게** 처럼 별 두 개로 감싸면 굵게, ==형광펜== 처럼 등호 두 개로 감싸면 형광펜이에요.</span><textarea id="nText" maxlength="300" rows="3" style="width:100%;border:1px solid #cfd6d2;border-radius:12px;padding:10px 14px;font:inherit;font-size:16px"></textarea></label><button>공지 저장</button></form>
         <div class="x"><button type="button" id="aClose" class="w">마감하기</button><button type="button" id="aWipe" class="w">행사 끝, 정보 지우기</button></div>
         <h3>송금 기록</h3><p class="m" id="aPaidSum"></p><ul id="aPaid"></ul><h3>택시비 요청</h3><ul id="aReq"></ul><h3>카풀 글</h3><ul id="aRide"></ul><h3>관리 기록</h3><ul id="aLog"></ul></div>
     </details>
@@ -177,6 +178,8 @@ function sendTaxi(r){const c=claims[r.id],img=el('img',{alt:'학생이 올린 �
     ()=>act(async()=>{await call('taxi.release',{id:r.id,claim:c.claim});delete claims[r.id]}),canHalf?el('label',{style:'margin-top:14px'},'얼마 보낼까요?',seg):'')};
   show()}
 
+// 공지 꾸미기: **굵게**, ==형광펜==. 글자로만 만들어서 HTML은 들어가지 않는다
+function fmt(t){const out=[];const re=/\*\*([^*\n]+)\*\*|==([^=\n]+)==/g;let i=0,m;while((m=re.exec(t))){if(m.index>i)out.push(t.slice(i,m.index));out.push(m[1]!=null?el('b',{},m[1]):el('mark',{},m[2]));i=re.lastIndex}if(i<t.length)out.push(t.slice(i));return out}
 function draw(){
   $('waiting').textContent=`도움을 기다리는 후배 ${S.waiting||0}명`;
   $('taxiSum').textContent=S.taxi.count?`지금까지 ${S.taxi.count}건, ${won(S.taxi.sum)}이 전달됐어요.`:'';
@@ -191,7 +194,7 @@ function draw(){
     else if(r.status==='open')li.append(el('div',{},btn('신고',()=>act(()=>call('taxi.report',{id:r.id}),'신고했어요.'),'t'),btn('보내기',()=>act(async()=>{claims[r.id]=await call('taxi.claim',{id:r.id});sendTaxi(r)}))));
     else li.append(el('span',{className:'m'},r.status==='locked'?'송금 중':'확인 중'));
     return li}):[el('li',{},'지금 올라온 요청이 없어요.')]));
-  const needAuth=S.requireMail&&!auth;$('noticeBox').textContent=S.notice||'';$('noticeBox').hidden=!S.notice;if(needAuth)setupGoogle();$('verifyNote').textContent=S.requireMail?'요청한 학생은 학교 계정으로 인증했어요.':'요청한 사람이 재학생인지는 확인하지 못해요.';$('authBox').hidden=!needAuth;$('authOk').hidden=!(S.requireMail&&auth);const soon=S.openAt>S.now;$('tBtn').disabled=$('rBtn').disabled=S.closed||soon;$('closedNote').hidden=!S.closed||soon;$('soonNote').hidden=!soon;
+  const needAuth=S.requireMail&&!auth;$('noticeBox').replaceChildren(...fmt(S.notice||''));$('noticeBox').hidden=!S.notice;if(needAuth)setupGoogle();$('verifyNote').textContent=S.requireMail?'요청한 학생은 학교 계정으로 인증했어요.':'요청한 사람이 재학생인지는 확인하지 못해요.';$('authBox').hidden=!needAuth;$('authOk').hidden=!(S.requireMail&&auth);const soon=S.openAt>S.now;$('tBtn').disabled=$('rBtn').disabled=S.closed||soon;$('closedNote').hidden=!S.closed||soon;$('soonNote').hidden=!soon;
   drawRides();
 }
 // 같이 타기: 시간별(30분 단위) 또는 지역별로 묶어 보기
