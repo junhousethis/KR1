@@ -23,11 +23,22 @@ if (!fs.existsSync(SALT)) fs.writeFileSync(SALT, crypto.randomBytes(16), { mode:
 const salt = fs.readFileSync(SALT);
 // 여는 시각. 기본값 2026-12-23 0시(한국). 바꾸려면 Railway 변수 OPEN_AT에 2026-12-23T09:00:00+09:00처럼 넣기
 const openAt = Date.parse(process.env.OPEN_AT || '2026-12-23T00:00:00+09:00') || 0;
-// 학교 메일 인증. MAIL_USER(보내는 Gmail)와 MAIL_PASS(앱 비밀번호)가 있으면 켜진다
+// 학교 메일 인증. Railway 무료·체험 플랜은 SMTP(Gmail 비밀번호 방식)를 막기 때문에
+// Brevo의 HTTPS API로 보낸다. BREVO_KEY와 MAIL_FROM(Brevo에서 인증한 보내는 주소)이 있으면 켜진다.
 const E = process.env;
 let mailer = null;
 if (E.MAIL_TRANSPORT === 'json') mailer = require('nodemailer').createTransport({ jsonTransport: true });
-else if (E.MAIL_USER && E.MAIL_PASS) mailer = require('nodemailer').createTransport({ service: 'gmail', auth: { user: E.MAIL_USER, pass: E.MAIL_PASS } });
+else if (E.BREVO_KEY && E.MAIL_FROM) mailer = {
+  async sendMail({ to, subject, text }) {
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST', signal: AbortSignal.timeout(15000),
+      headers: { 'api-key': E.BREVO_KEY, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ sender: { name: '성균관대학교 택시비 후원창구', email: E.MAIL_FROM }, to: [{ email: to }], subject, textContent: text })
+    });
+    if (!r.ok) { const e = new Error('brevo ' + r.status); e.code = 'BREVO_' + r.status; throw e; }
+    return {};
+  }
+};
 const SCHOOL = /^[a-z0-9._%+-]{1,64}@(g\.)?skku\.edu$/;
 const store = create({ openAt, requireMail: !!mailer }, saved, {
   now: Date.now, token: n => crypto.randomBytes(n).toString('base64url')
@@ -46,12 +57,12 @@ async function authSend(args, ip) {
   codes.set(h, { code, exp: Date.now() + 600e3, tries: 0 });
   try {
     const info = await mailer.sendMail({
-      from: `"성균관대학교 택시비 후원창구" <${E.MAIL_USER || 'test@example.com'}>`, to: email,
+      from: `"성균관대학교 택시비 후원창구" <${E.MAIL_FROM || 'test@example.com'}>`, to: email,
       subject: `[택시비 후원창구] 인증번호 ${code}`,
       text: `인증번호: ${code}\n\n10분 안에 사이트에 입력해 주세요. 직접 요청하지 않았다면 이 메일은 무시하면 됩니다.`
     });
     if (E.MAIL_TRANSPORT === 'json') fs.writeFileSync(path.join(DIR, 'test-mail.json'), info.message);
-  } catch (e) { codes.delete(h); console.error('메일 발송 실패:', e && e.code); return [500, { error: '메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.' }]; }
+  } catch (e) { codes.delete(h); console.error('메일 발송 실패:', e && (e.code || e.name)); return [500, { error: '메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.' }]; }
   return [200, {}];
 }
 function authVerify(args) {
