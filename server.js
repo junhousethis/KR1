@@ -21,7 +21,9 @@ const saved = readSaved();
 const SALT = path.join(DIR, 'salt');
 if (!fs.existsSync(SALT)) fs.writeFileSync(SALT, crypto.randomBytes(16), { mode: 0o600 });
 const salt = fs.readFileSync(SALT);
-const store = create({}, saved, {
+// 여는 시각. 기본값 2026-12-23 0시(한국). 바꾸려면 Railway 변수 OPEN_AT에 2026-12-23T09:00:00+09:00처럼 넣기
+const openAt = Date.parse(process.env.OPEN_AT || '2026-12-23T00:00:00+09:00') || 0;
+const store = create({ openAt }, saved, {
   now: Date.now, token: n => crypto.randomBytes(n).toString('base64url')
 });
 let last = JSON.stringify(store.db);

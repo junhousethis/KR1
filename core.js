@@ -11,7 +11,8 @@
 
   const DEFAULTS = {
     taxiMax: 30000,     // 택시비 요청 1건 상한(원)
-    totalCap: 9500000   // 확인된 총액이 여기 닿으면 새 요청 중단 (1천만원 등록 기준 아래)
+    totalCap: 9500000,  // 확인된 총액이 여기 닿으면 새 요청 중단 (1천만원 등록 기준 아래)
+    openAt: 0           // 이 시각(ms) 전에는 글을 못 올림. server.js가 OPEN_AT으로 넣는다
   };
 
   class Bad extends Error {}
@@ -81,7 +82,7 @@
 
     const acts = {
       state: () => ({
-        now: now(), taxiMax: cfg.taxiMax, closed: shut(),
+        now: now(), taxiMax: cfg.taxiMax, closed: shut(), openAt: cfg.openAt,
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
           .map(({ id, name, from, to, amount, status, until, at }) => ({ id, name, from, to, amount, status, until, at })),
         taxi: { count: done().length, sum: total() },
@@ -196,6 +197,7 @@
       db, Bad,
       run(name, args, ctx = {}) {
         if (typeof name !== 'string' || !Object.prototype.hasOwnProperty.call(acts, name)) bad('없는 요청이에요.');
+        if (now() < cfg.openAt && !ctx.admin && ['taxi.add', 'taxi.claim', 'ride.add', 'ride.join'].includes(name)) bad('아직 열리기 전이에요. 12월 23일 0시부터 쓸 수 있어요.');
         if (name.startsWith('admin.') && !ctx.admin) bad('관리자 열쇠가 맞지 않아요.');
         sweep();
         return acts[name](args && typeof args === 'object' ? args : {}, ctx);
