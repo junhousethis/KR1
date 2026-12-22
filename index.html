@@ -181,12 +181,12 @@ function openSheet(amount,sub,pay,extra,done,cancel,top){
   sheet.replaceChildren(el('h2',{},won(amount)),el('p',{className:'m'},sub),top||'',ways,el('div',{className:'stack'},extra,btn('보냈어요',done,'w'),btn(cancel?'안 보낼래요':'닫기',()=>{sheet.close();cancel?.()},'t')));
   if(!sheet.open)sheet.showModal();
 }
-function sendTaxi(r){const c=claims[r.id],img=el('img',{alt:'학생이 올린 이용내역 사진'}),dn=el('input',{maxLength:12,placeholder:'예: 07학번 선배 (비우면 익명의 선배)',autocomplete:'off'}),dl=el('label',{},'보낸 분 이름 (선택)',dn),cn=el('input',{maxLength:60,placeholder:'예: 끝까지 응원할게요. 조심히 와요!',autocomplete:'off'}),cl=el('label',{},'후배에게 한마디 (선택)',cn);img.style.cssText='width:100%;max-height:42vh;object-fit:contain;border-radius:12px;background:#f4f6f5;margin-top:14px';
+function sendTaxi(r){const c=claims[r.id],img=el('img',{alt:'학생이 올린 이용내역 사진'}),dn=el('input',{maxLength:12,placeholder:'예: 07학번 선배 (비우면 익명의 선배)',autocomplete:'off'}),dl=el('label',{},'보낸 분 이름 (선택)',dn),cn=el('input',{maxLength:60,placeholder:'예: 끝까지 응원할게요. 조심히 와요!',autocomplete:'off'}),cl=el('label',{},'후배에게 한마디 남기기 (선택)',cn);img.style.cssText='width:100%;max-height:42vh;object-fit:contain;border-radius:12px;background:#f4f6f5;margin-top:14px';
   call('taxi.photo',{id:r.id,claim:c.claim}).then(o=>{if(o.src)img.src=o.src;else img.replaceWith(el('p',{className:'m'},'사진을 불러오지 못했어요.'))}).catch(e=>img.replaceWith(el('p',{className:'m'},e.message)));
   const canHalf=r.amount>=SangsoCore.SPLIT_MIN,hv=SangsoCore.half(r.amount);let amt=r.amount;
   const seg=el('div',{className:'seg'}),pick=v=>{amt=v;show()};
   const show=()=>{seg.replaceChildren(...(canHalf?[el('button',{type:'button',on:()=>pick(r.amount),'aria-pressed':String(amt===r.amount)},`전부 ${won(r.amount)}`),el('button',{type:'button',on:()=>pick(hv),'aria-pressed':String(amt===hv)},`절반 ${won(hv)}`)]:[]));
-    openSheet(amt,`${r.name}, ${r.from}에서 인사캠까지. 사진 요금이 맞는지 보고 보내 주세요.${amt!==r.amount?` 절반만 보내면 남은 ${won(r.amount-amt)}은 다른 분이 이어서 보낼 수 있게 다시 올라가요.`:''}`,c.pay,el('div',{className:'stack'},img,dl,cl),
+    openSheet(amt,`${r.name}, ${r.from}에서 인사캠까지. 사진 요금이 맞는지 보고 보내 주세요.${amt!==r.amount?` 절반만 보내면 남은 ${won(r.amount-amt)}은 다른 분이 이어서 보낼 수 있게 다시 올라가요.`:''}`,c.pay,el('div',{className:'stack'},cl,dl,img),
     ()=>act(async()=>{const o=await call('taxi.sent',{id:r.id,claim:c.claim,donor:dn.value,note:cn.value,part:amt});delete claims[r.id];sheet.close();if(o&&o.split)say(`고마워요. 남은 ${won(r.amount-amt)}은 다시 올라갔어요.`)},amt===r.amount?'고마워요. 학생이 받았다고 확인하면 반영돼요.':''),
     ()=>act(async()=>{await call('taxi.release',{id:r.id,claim:c.claim});delete claims[r.id]}),canHalf?el('label',{style:'margin-top:14px'},'얼마 보낼까요?',seg):'')};
   show()}
