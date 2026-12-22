@@ -129,7 +129,7 @@ const tries = new Map();
 const send = (res, code, type, body) => {
   res.writeHead(code, {
     'content-type': type + '; charset=utf-8', 'cache-control': 'no-store',
-    'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer'
+    'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin'
   });
   res.end(body);
 };
