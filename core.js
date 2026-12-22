@@ -13,7 +13,8 @@
     taxiMax: 30000,     // 택시비 요청 1건 상한(원)
     totalCap: 9500000,  // 확인된 총액이 여기 닿으면 새 요청 중단 (1천만원 등록 기준 아래)
     openAt: 0,          // 이 시각(ms) 전에는 글을 못 올림. server.js가 OPEN_AT으로 넣는다
-    requireMail: false  // 택시비 요청에 학교 메일 인증 필요 여부. server.js가 메일 설정이 있으면 켠다
+    requireMail: false, // 택시비 요청에 학교 계정 인증 필요 여부. server.js가 켠다
+    googleClientId: ''  // 구글 로그인용 클라이언트 ID (공개값)
   };
 
   class Bad extends Error {}
@@ -45,7 +46,7 @@
 
   function create(options, saved, tools) {
     const cfg = { ...DEFAULTS, ...options };
-    const db = { requests: [], rides: [], strikes: {}, log: [], verified: {}, closed: false, ...saved };
+    const db = { requests: [], rides: [], strikes: {}, log: [], verified: {}, notice: '', closed: false, ...saved };
     for (const x of db.rides) x.joins = x.joins || [];
     const who = ctx => (ctx.ip || '') + '|' + (ctx.dev || '');
     const { now, token } = tools;
@@ -84,7 +85,7 @@
 
     const acts = {
       state: () => ({
-        now: now(), taxiMax: cfg.taxiMax, closed: shut(), openAt: cfg.openAt, requireMail: !!cfg.requireMail,
+        now: now(), taxiMax: cfg.taxiMax, closed: shut(), openAt: cfg.openAt, requireMail: !!cfg.requireMail, googleClientId: cfg.googleClientId || '', notice: db.notice || '',
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
           .map(({ id, name, from, to, amount, status, until, at }) => ({ id, name, from, to, amount, status, until, at })),
         taxi: { count: done().length, sum: total() },
@@ -178,7 +179,7 @@
 
       // 총무
       'admin.list': () => ({
-        closed: db.closed,
+        closed: db.closed, notice: db.notice || '',
         requests: db.requests.filter(r => r.status !== 'done' && r.status !== 'closed')
           .map(({ id, name, from, amount, status, hidden, reports }) => ({ id, name, from, amount, status, hidden: !!hidden, reports: reports.length })),
         rides: db.rides.map(x => ({ id: x.id, from: x.from, left: left(x), hidden: !!x.hidden, reports: x.reports.length })),
@@ -192,11 +193,12 @@
         note('요청 삭제', r.id); return {};
       },
       'admin.deleteRide': a => { const x = find(db.rides, a.id); db.rides.splice(db.rides.indexOf(x), 1); note('카풀 삭제', x.id); return {}; },
+      'admin.notice': a => { db.notice = String(a.text ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, 300); note(db.notice ? '공지 변경' : '공지 내림'); return {}; },
       'admin.close': () => { db.closed = !db.closed; note(db.closed ? '전체 마감' : '마감 풀기'); return {}; },
       'admin.wipe': () => {
         db.strikes = {}; db.verified = {};
         for (const r of db.requests) { delete r.pay; delete r.claim; delete r.sender; delete r.mail; if (r.status !== 'done') r.status = 'closed'; }
-        db.rides = []; db.closed = true; note('행사 끝, 정보 전체 삭제'); return {};
+        db.rides = []; db.notice = ''; db.closed = true; note('행사 끝, 정보 전체 삭제'); return {};
       }
     };
 

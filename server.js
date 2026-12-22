@@ -39,8 +39,26 @@ else if (E.BREVO_KEY && E.MAIL_FROM) mailer = {
     return {};
   }
 };
+// 구글 학교계정 로그인. GOOGLE_CLIENT_ID가 있으면 켜진다 (Google Cloud에서 만든 웹 클라이언트 ID)
+const GID = (E.GOOGLE_CLIENT_ID || '').trim();
+const SCHOOL_DOMAIN = 'g.skku.edu';
+async function authGoogle(args) {
+  const cred = String(args.credential || '');
+  if (!GID || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(cred) || cred.length > 4000) return [400, { error: '로그인 정보가 올바르지 않아요.' }];
+  let t;
+  try {
+    const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(cred), { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return [400, { error: '구글 로그인을 확인하지 못했어요. 다시 시도해 주세요.' }];
+    t = await r.json();
+  } catch (e) { console.error('구글 확인 실패:', e && e.name); return [500, { error: '구글 로그인을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.' }]; }
+  const email = String(t.email || '').toLowerCase();
+  if (t.aud !== GID || !['accounts.google.com', 'https://accounts.google.com'].includes(t.iss) || Number(t.exp) * 1000 < Date.now()) return [400, { error: '구글 로그인을 확인하지 못했어요.' }];
+  if (String(t.email_verified) !== 'true' || t.hd !== SCHOOL_DOMAIN || !email.endsWith('@' + SCHOOL_DOMAIN)) return [400, { error: '학교 계정(@g.skku.edu)으로 로그인해 주세요.' }];
+  const token = store.verify(mailHash(email)); save();
+  return [200, { token }];
+}
 const SCHOOL = /^[a-z0-9._%+-]{1,64}@(g\.)?skku\.edu$/;
-const store = create({ openAt, requireMail: !!mailer }, saved, {
+const store = create({ openAt, requireMail: !!(mailer || GID), googleClientId: GID }, saved, {
   now: Date.now, token: n => crypto.randomBytes(n).toString('base64url')
 });
 let last = JSON.stringify(store.db);
@@ -145,6 +163,11 @@ const server = http.createServer((req, res) => {
         if (!admin) { t.push(Date.now()); tries.set(ip, t); }
       }
       const args = JSON.parse(body || '{}');
+      if (name === 'auth.google') {
+        if (!GID) return json(res, 400, { error: '구글 로그인이 아직 켜져 있지 않아요.' });
+        if (hitLimit('g|' + ip, 30, 600e3)) return json(res, 429, { error: '잠시 뒤에 다시 시도해 주세요.' });
+        return authGoogle(args).then(([c, o]) => json(res, c, o)).catch(() => json(res, 500, { error: '구글 로그인을 확인하지 못했어요.' }));
+      }
       if (name === 'auth.send' || name === 'auth.verify') {
         if (!mailer) return json(res, 400, { error: '메일 인증이 아직 켜져 있지 않아요.' });
         if (name === 'auth.verify') { const [c, o] = authVerify(args); return json(res, c, o); }
@@ -175,4 +198,4 @@ const server = http.createServer((req, res) => {
   });
 });
 server.requestTimeout = 30000;
-server.listen(PORT, () => console.log('listening on ' + PORT + (KEY.length < 12 ? ' (ADMIN_KEY 12자 이상 필요)' : '') + (mailer ? ' (학교 메일 인증 켜짐)' : ' (학교 메일 인증 꺼짐)')));
+server.listen(PORT, () => console.log('listening on ' + PORT + (KEY.length < 12 ? ' (ADMIN_KEY 12자 이상 필요)' : '') + (GID ? ' (구글 학교계정 로그인 켜짐)' : '') + (mailer ? ' (학교 메일 인증 켜짐)' : '') + (!GID && !mailer ? ' (재학생 인증 꺼짐)' : '')));
