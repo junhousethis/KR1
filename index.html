@@ -70,7 +70,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
       <form id="fTaxi">
         <div id="authBox" hidden style="display:grid;gap:10px;background:var(--tint);border-radius:12px;padding:14px">
           <b style="font-size:15px">먼저 학교 계정으로 재학생 인증을 해 주세요</b>
-          <div id="gArea" hidden style="display:grid;gap:8px"><div id="gBtn" style="min-height:44px"></div><span class="m">@g.skku.edu 학교 구글 계정으로 로그인해 주세요. 에타 앱 안에서 로그인이 안 되면 오른쪽 위 메뉴에서 ‘다른 브라우저로 열기’(사파리·크롬)를 눌러 주세요.</span></div>
+          <div id="gArea" hidden style="display:grid;gap:8px"><div id="inApp" hidden style="display:grid;gap:8px"><b style="font-size:15px">이 앱 안에서는 구글 로그인이 막혀 있어요</b><span class="m">아래 버튼으로 사파리·크롬에서 열어 주세요.</span><a class="b" id="openOut" href="#">사파리로 열기</a><button type="button" class="w" id="copyUrl">주소 복사</button></div><div id="gBtn" style="min-height:44px"></div><span class="m">@g.skku.edu 학교 구글 계정으로 로그인해 주세요. 에타 앱 안에서 로그인이 안 되면 오른쪽 위 메뉴에서 ‘다른 브라우저로 열기’(사파리·크롬)를 눌러 주세요.</span></div>
           <div id="mArea" style="display:grid;gap:10px">
           <div class="two" style="grid-template-columns:1fr auto"><label>학교 메일<input id="aMail" type="email" inputmode="email" placeholder="학번@g.skku.edu" autocomplete="email"></label><button type="button" id="aSend" style="align-self:end">인증번호 받기</button></div>
           <div class="two" id="aCodeRow" hidden style="grid-template-columns:1fr auto"><label>인증번호 6자리<input id="aCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><button type="button" id="aOk" style="align-self:end">확인</button></div>
@@ -140,7 +140,7 @@ async function call(name,args={}){
 }
 const say=m=>{const e=$('msg');e.textContent=m;e.hidePopover?.();e.showPopover?.();clearTimeout(timer);timer=setTimeout(()=>e.hidePopover?.(),3000)};
 async function act(fn,ok){if(busy)return;busy=true;document.body.classList.add('busy');try{await fn();remember();await refresh();if(ok)say(ok)}catch(e){if(/메일 인증을 먼저/.test(e.message)){auth='';try{localStorage.removeItem('skku-auth')}catch{};sig=''}say(e.message);await refresh().catch(()=>{})}finally{busy=false;document.body.classList.remove('busy')}}
-async function copy(t){try{await navigator.clipboard.writeText(t);say('계좌를 복사했어요.')}catch{say('계좌번호를 길게 눌러 복사해 주세요.')}}
+async function copy(t,what='계좌'){try{await navigator.clipboard.writeText(t);say(what+'를 복사했어요.')}catch{say('길게 눌러 복사해 주세요: '+t)}}
 
 // 송금창: 토스는 은행·계좌·금액이 채워진 채로 열린다
 const sheet=$('sheet');
@@ -210,8 +210,16 @@ $('tPhoto').onchange=async()=>{photo='';$('tPrev').hidden=true;const f=$('tPhoto
   catch{photo='';$('tPhoto').value='';say('이 사진은 열 수 없어요. 캡처 사진으로 올려 주세요.')}};
 // 구글 학교계정 로그인 (서버에 GOOGLE_CLIENT_ID가 있을 때)
 let gReady=false;
+// 네이버·카카오톡·인스타·구글앱·에타 같은 앱 안 브라우저는 구글이 로그인을 막는다
+const UA=navigator.userAgent,isAndroid=/Android/i.test(UA);
+const inApp=/NAVER|KAKAOTALK|Instagram|FBAN|FBAV|Line\/|GSA\/|DaumApps|everytime|; wv\)|SamsungBrowser\/.*CrossApp/i.test(UA)||(/iPhone|iPad/.test(UA)&&!/Safari\//.test(UA)&&!/CriOS|FxiOS|EdgiOS/.test(UA));
 function setupGoogle(){
   const g=!!S.googleClientId;$('gArea').hidden=!g;$('mArea').hidden=g;
+  if(g&&inApp){$('inApp').hidden=false;$('gBtn').hidden=true;
+    const u=location.origin+'/#taxi';
+    $('openOut').textContent=isAndroid?'크롬으로 열기':'사파리로 열기';
+    $('openOut').href=isAndroid?'intent://'+location.host+'/#taxi#Intent;scheme=https;package=com.android.chrome;end':'x-safari-'+u;
+    $('copyUrl').onclick=()=>copy(u,'주소');return}
   if(!g||gReady)return;gReady=true;
   const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
   s.onload=()=>{try{// 폰(특히 아이폰 사파리)은 팝업 탭이 돌아오지 않아 페이지 이동 방식, 컴퓨터는 팝업 방식
