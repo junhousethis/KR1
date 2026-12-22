@@ -98,7 +98,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
         <label>선배님께 한마디 (선택)<input id="tMsg" maxlength="60" placeholder="예: 덕분에 올 수 있었습니다. 끝까지 자리 지키겠습니다!" autocomplete="off"></label>
         <div class="two" id="acctIn"><label>은행<select id="tBank"></select></label><label>계좌번호<input id="tNo" inputmode="numeric" autocomplete="off"></label></div>
         <button id="tBtn">요청 올리기</button>
-        <p class="m">인사캠에 도착한 뒤 올려 주세요. 같이 탔다면 내 몫만 청구해 주세요. 계좌는 ‘보내기’를 누른 사람에게만 보이고, 돈을 받으면 지워져요. 지금 쓰는 브라우저에서만 관리할 수 있어요.</p>
+        <p class="m">4만 원 이상은 선배 두 분이 나눠 보낼 수 있게 반씩 두 건으로 올라가요. 인사캠에 도착한 뒤 올려 주세요. 같이 탔다면 내 몫만 청구해 주세요. 계좌는 ‘보내기’를 누른 사람에게만 보이고, 돈을 받으면 지워져요. 지금 쓰는 브라우저에서만 관리할 수 있어요.</p>
       </form></details>
     <p id="waiting" style="margin-top:16px;font-size:17px;font-weight:700"></p>
     <p class="m" id="taxiSum"></p>
@@ -186,7 +186,7 @@ function draw(){
   {let ch=false;for(const r of S.requests)if(r.splitOf&&mine[r.splitOf]&&!mine[r.id]){mine[r.id]=mine[r.splitOf];ch=true}if(ch)remember()}
   const rank=r=>claims[r.id]?0:mine[r.id]?1:r.status==='open'?2:3;
   const rows=[...S.requests].sort((a,b)=>rank(a)-rank(b)||a.at-b.at);
-  $('reqs').replaceChildren(...(rows.length?rows.map(r=>{const own=mine[r.id],c=claims[r.id],li=el('li',{},el('div',{},el('strong',{},won(r.amount)),el('div',{className:'m'},`${r.name}${own?' (나)':''}, ${r.from}에서`),r.msg?el('div',{className:'msg'},`“${r.msg}”`):'',r.status==='sent'?el('div',{className:'m',style:'color:var(--g);font-weight:600'},`${r.donor||'익명의 선배'}님이 보냈어요`):''));
+  $('reqs').replaceChildren(...(rows.length?rows.map(r=>{const own=mine[r.id],c=claims[r.id],li=el('li',{},el('div',{},el('strong',{},won(r.amount)),el('div',{className:'m'},`${r.name}${own?' (나)':''}, ${r.from}에서${r.splitOf?' · 반으로 나눔':''}`),r.msg?el('div',{className:'msg'},`“${r.msg}”`):'',r.status==='sent'?el('div',{className:'m',style:'color:var(--g);font-weight:600'},`${r.donor||'익명의 선배'}님이 보냈어요`):''));
     if(own){
       if(r.status==='sent')li.append(el('div',{className:'x'},btn('받았어요',()=>act(async()=>{await call('taxi.received',{id:r.id,owner:own});delete mine[r.id]},'계좌 정보를 지웠어요.')),btn('안 들어왔어요',()=>act(()=>call('taxi.missing',{id:r.id,owner:own}),'다시 올렸어요. 보낸 척한 사람은 2번이면 막혀요.'),'w')));
       else li.append(r.status==='locked'?el('span',{className:'m'},'송금 중'):btn('지우기',()=>act(async()=>{await call('taxi.cancel',{id:r.id,owner:own});delete mine[r.id]},'지웠어요.'),'w'));

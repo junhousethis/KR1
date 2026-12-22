@@ -235,8 +235,8 @@ const server = http.createServer((req, res) => {
       // 나눠 보내서 남은 금액이 새 요청으로 올라가면 이용내역 사진도 같이 쓴다
       if (name === 'taxi.sent' && out.split) { try { if (fs.existsSync(pic(args.id))) fs.copyFileSync(pic(args.id), pic(out.split)); } catch {} }
       if (photo) {
-        try { fs.writeFileSync(pic(out.id), photo, { mode: 0o600 }); }
-        catch (e) { store.db.requests = store.db.requests.filter(r => r.id !== out.id); throw e; }
+        try { fs.writeFileSync(pic(out.id), photo, { mode: 0o600 }); if (out.split) fs.writeFileSync(pic(out.split), photo, { mode: 0o600 }); }
+        catch (e) { store.db.requests = store.db.requests.filter(r => r.id !== out.id && r.id !== out.split); throw e; }
       }
       if (name === 'taxi.photo' || name === 'admin.photo') {
         const f = pic(out.id);

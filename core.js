@@ -92,7 +92,7 @@
         now: now(), taxiMax: cfg.taxiMax, closed: shut(), openAt: cfg.openAt, requireMail: !!cfg.requireMail, googleClientId: cfg.googleClientId || '', notice: db.notice || '',
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
           .map(({ id, name, from, to, amount, status, until, at, msg, donor, splitOf }) => ({ id, name, from, to, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', splitOf: splitOf || '' })),
-        waiting: db.requests.filter(r => !r.hidden && ['open', 'locked'].includes(r.status)).length,
+        waiting: new Set(db.requests.filter(r => !r.hidden && ['open', 'locked'].includes(r.status)).map(r => r.splitOf || r.id)).size,
         taxi: { count: doneCount(), sum: total() },
         rides: db.rides.filter(x => !x.hidden).sort((a, b) => a.leave - b.leave)
           .map(x => ({ id: x.id, from: x.from, to: x.to, leave: x.leave, seats: x.seats, left: left(x), closed: !!x.closed || left(x) <= 0 }))
@@ -115,10 +115,18 @@
           r.mail = ctx.mail;
         }
         // 연속 클릭으로 같은 요청이 두 번 들어오는 것 막기
-        if (db.requests.some(x => x.by === who(ctx) && x.status === 'open' && x.amount === r.amount && now() - x.at < 60e3)) bad('방금 같은 요청을 올렸어요.');
+        if (db.requests.some(x => x.by === who(ctx) && x.status === 'open' && (x.total || x.amount) === r.amount && now() - x.at < 60e3)) bad('방금 같은 요청을 올렸어요.');
         r.by = who(ctx);
         limit(ctx, 'add', 20, 3600e3);
         db.requests.push(r);
+        // 4만 원 이상이면 처음부터 반으로 나눠 두 건으로 올린다. 두 사람이 동시에 보낼 수 있다
+        if (r.amount >= SPLIT_MIN) {
+          const total = r.amount, h = half(total);
+          const rest = { ...r, id: token(6), reports: [], amount: h, pay: { ...r.pay }, splitOf: r.id, total };
+          r.amount = total - h; r.splitOf = r.id; r.total = total;
+          db.requests.push(rest);
+          return { id: r.id, owner: r.owner, split: rest.id };
+        }
         return { id: r.id, owner: r.owner };
       },
       'taxi.claim': (a, ctx) => {
