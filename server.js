@@ -209,6 +209,8 @@ const server = http.createServer((req, res) => {
       const dev = String(req.headers['x-device'] || '').replace(/[^\w-]/g, '').slice(0, 32);
       const mail = store.mailOf(String(req.headers['x-auth'] || ''));
       const out = store.run(name, args, { ip, dev, admin, mail });
+      // 나눠 보내서 남은 금액이 새 요청으로 올라가면 이용내역 사진도 같이 쓴다
+      if (name === 'taxi.sent' && out.split) { try { if (fs.existsSync(pic(args.id))) fs.copyFileSync(pic(args.id), pic(out.split)); } catch {} }
       if (photo) {
         try { fs.writeFileSync(pic(out.id), photo, { mode: 0o600 }); }
         catch (e) { store.db.requests = store.db.requests.filter(r => r.id !== out.id); throw e; }

@@ -158,24 +158,29 @@ async function copy(t,what='계좌'){try{await navigator.clipboard.writeText(t);
 
 // 송금창: 토스는 은행·계좌·금액이 채워진 채로 열린다
 const sheet=$('sheet');
-function openSheet(amount,sub,pay,extra,done,cancel){
+function openSheet(amount,sub,pay,extra,done,cancel,top){
   const ways=el('div',{className:'stack'});
   let link='';try{const u=new URL(pay.link);if(u.protocol==='https:'&&SangsoCore.PAY_HOSTS.includes(u.hostname))link=u.href}catch{}
   if(pay.no)ways.append(live?el('a',{className:'b',href:'supertoss://send?'+new URLSearchParams({bank:pay.bank,accountNo:pay.no,amount}).toString().replace(/\+/g,'%20')},'토스로 보내기'):btn('토스로 보내기',()=>say('실제 사이트에서는 토스 앱이 열려요.')));
   if(link)ways.append(el('a',{className:'b',href:link,target:'_blank',rel:'noopener noreferrer'},link.includes('kakaopay')?'카카오페이로 보내기':'송금 링크 열기'));
   if(pay.no)ways.append(el('div',{className:'acct'},el('span',{},`${pay.bank} `,el('b',{},pay.no),pay.holder?` ${pay.holder}`:''),btn('복사',()=>copy(`${pay.bank} ${pay.no}`),'w')));
-  sheet.replaceChildren(el('h2',{},won(amount)),el('p',{className:'m'},sub),ways,el('div',{className:'stack'},extra,btn('보냈어요',done,'w'),btn(cancel?'안 보낼래요':'닫기',()=>{sheet.close();cancel?.()},'t')));
+  sheet.replaceChildren(el('h2',{},won(amount)),el('p',{className:'m'},sub),top||'',ways,el('div',{className:'stack'},extra,btn('보냈어요',done,'w'),btn(cancel?'안 보낼래요':'닫기',()=>{sheet.close();cancel?.()},'t')));
   if(!sheet.open)sheet.showModal();
 }
 function sendTaxi(r){const c=claims[r.id],img=el('img',{alt:'학생이 올린 이용내역 사진'}),dn=el('input',{maxLength:12,placeholder:'예: 07학번 선배 (비우면 익명의 선배)',autocomplete:'off'}),dl=el('label',{},'보낸 분 이름 (선택)',dn);img.style.cssText='width:100%;max-height:42vh;object-fit:contain;border-radius:12px;background:#f4f6f5;margin-top:14px';
   call('taxi.photo',{id:r.id,claim:c.claim}).then(o=>{if(o.src)img.src=o.src;else img.replaceWith(el('p',{className:'m'},'사진을 불러오지 못했어요.'))}).catch(e=>img.replaceWith(el('p',{className:'m'},e.message)));
-  openSheet(r.amount,`${r.name}, ${r.from}에서 인사캠까지. 사진 요금이 맞는지 보고 보내 주세요.`,c.pay,el('div',{className:'stack'},img,dl),
-    ()=>act(async()=>{await call('taxi.sent',{id:r.id,claim:c.claim,donor:dn.value});delete claims[r.id];sheet.close()},'고마워요. 학생이 받았다고 확인하면 반영돼요.'),
-    ()=>act(async()=>{await call('taxi.release',{id:r.id,claim:c.claim});delete claims[r.id]}))}
+  const canHalf=r.amount>=SangsoCore.SPLIT_MIN,hv=SangsoCore.half(r.amount);let amt=r.amount;
+  const seg=el('div',{className:'seg'}),pick=v=>{amt=v;show()};
+  const show=()=>{seg.replaceChildren(...(canHalf?[el('button',{type:'button',on:()=>pick(r.amount),'aria-pressed':String(amt===r.amount)},`전부 ${won(r.amount)}`),el('button',{type:'button',on:()=>pick(hv),'aria-pressed':String(amt===hv)},`절반 ${won(hv)}`)]:[]));
+    openSheet(amt,`${r.name}, ${r.from}에서 인사캠까지. 사진 요금이 맞는지 보고 보내 주세요.${amt!==r.amount?` 절반만 보내면 남은 ${won(r.amount-amt)}은 다른 분이 이어서 보낼 수 있게 다시 올라가요.`:''}`,c.pay,el('div',{className:'stack'},img,dl),
+    ()=>act(async()=>{const o=await call('taxi.sent',{id:r.id,claim:c.claim,donor:dn.value,part:amt});delete claims[r.id];sheet.close();if(o&&o.split)say(`고마워요. 남은 ${won(r.amount-amt)}은 다시 올라갔어요.`)},amt===r.amount?'고마워요. 학생이 받았다고 확인하면 반영돼요.':''),
+    ()=>act(async()=>{await call('taxi.release',{id:r.id,claim:c.claim});delete claims[r.id]}),canHalf?el('label',{style:'margin-top:14px'},'얼마 보낼까요?',seg):'')};
+  show()}
 
 function draw(){
   $('waiting').textContent=`도움을 기다리는 후배 ${S.waiting||0}명`;
   $('taxiSum').textContent=S.taxi.count?`지금까지 ${S.taxi.count}건, ${won(S.taxi.sum)}이 전달됐어요.`:'';
+  {let ch=false;for(const r of S.requests)if(r.splitOf&&mine[r.splitOf]&&!mine[r.id]){mine[r.id]=mine[r.splitOf];ch=true}if(ch)remember()}
   const rank=r=>claims[r.id]?0:mine[r.id]?1:r.status==='open'?2:3;
   const rows=[...S.requests].sort((a,b)=>rank(a)-rank(b)||a.at-b.at);
   $('reqs').replaceChildren(...(rows.length?rows.map(r=>{const own=mine[r.id],c=claims[r.id],li=el('li',{},el('div',{},el('strong',{},won(r.amount)),el('div',{className:'m'},`${r.name}${own?' (나)':''}, ${r.from}에서`),r.msg?el('div',{className:'msg'},`“${r.msg}”`):'',r.status==='sent'?el('div',{className:'m',style:'color:var(--g);font-weight:600'},`${r.donor||'익명의 선배'}님이 보냈어요`):''));

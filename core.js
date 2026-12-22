@@ -3,6 +3,8 @@
   if (typeof module === 'object' && module.exports) module.exports = make();
   else root.SangsoCore = make();
 })(typeof self !== 'undefined' ? self : this, function () {
+  // 4만 원 이상 요청은 절반(100원 단위 내림)만 보낼 수 있다. 남은 금액은 새 요청으로 다시 올라간다
+  const SPLIT_MIN = 40000, half = n => Math.floor(n / 200) * 100;
   const LOCK = 7 * 60e3, KEEP = 48 * 3600e3;
   const PAY_HOSTS = ['qr.kakaopay.com', 'toss.me'];
   const BANKS = ['카카오뱅크', '토스뱅크', '국민', '신한', '우리', '하나', '농협', '기업', 'SC제일', '새마을', '우체국', '케이뱅크'];
@@ -65,6 +67,7 @@
     const find = (list, id) => list.find(x => x.id === id) || bad('찾을 수 없어요. 새로고침해 주세요.');
     const done = () => db.requests.filter(r => r.status === 'done');
     const total = () => done().reduce((n, r) => n + r.amount, 0);
+    const doneCount = () => new Set(done().map(r => r.splitOf || r.id)).size;
     const shut = () => db.closed || total() >= cfg.totalCap;
     const owned = (list, id, t) => { const r = find(list, id); if (!t || r.owner !== t) bad('올린 브라우저에서만 할 수 있어요.'); return r; };
     const claimed = (id, t) => { const r = find(db.requests, id); if (r.status !== 'locked' || !t || r.claim !== t) bad('시간이 지나 다른 분께 넘어갔어요.'); return r; };
@@ -88,9 +91,9 @@
       state: () => ({
         now: now(), taxiMax: cfg.taxiMax, closed: shut(), openAt: cfg.openAt, requireMail: !!cfg.requireMail, googleClientId: cfg.googleClientId || '', notice: db.notice || '',
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
-          .map(({ id, name, from, to, amount, status, until, at, msg, donor }) => ({ id, name, from, to, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '' })),
+          .map(({ id, name, from, to, amount, status, until, at, msg, donor, splitOf }) => ({ id, name, from, to, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', splitOf: splitOf || '' })),
         waiting: db.requests.filter(r => !r.hidden && ['open', 'locked'].includes(r.status)).length,
-        taxi: { count: done().length, sum: total() },
+        taxi: { count: doneCount(), sum: total() },
         rides: db.rides.filter(x => !x.hidden).sort((a, b) => a.leave - b.leave)
           .map(x => ({ id: x.id, from: x.from, to: x.to, leave: x.leave, seats: x.seats, left: left(x), closed: !!x.closed || left(x) <= 0 }))
       }),
@@ -132,7 +135,19 @@
       'taxi.sent': a => {
         const late = db.requests.find(x => x.id === a.id && x.status === 'open' && a.claim && x.lastClaim === a.claim);
         if (late) { late.status = 'locked'; late.claim = a.claim; late.sender = late.lastSender; }
-        const r = claimed(a.id, a.claim); r.donor = opt(a.donor, 12, '보낸 분 이름'); r.sentAt = now(); r.status = 'sent'; return {}; },
+        const r = claimed(a.id, a.claim), donor = opt(a.donor, 12, '보낸 분 이름');
+        let split = '';
+        if (a.part != null && Number(a.part) !== r.amount) {
+          const part = Number(a.part);
+          if (r.amount < SPLIT_MIN || part !== half(r.amount)) bad('나눠 보내는 금액이 맞지 않아요. 새로고침해 주세요.');
+          const rest = { id: token(6), owner: r.owner, at: r.at, status: 'open', reports: [], name: r.name, from: r.from, to: r.to, msg: r.msg, amount: r.amount - part, pay: { ...r.pay }, splitOf: r.splitOf || r.id };
+          if (r.mail) rest.mail = r.mail;
+          if (r.by) rest.by = r.by;
+          r.amount = part; if (!r.splitOf) r.splitOf = r.id; db.requests.push(rest); split = rest.id;
+        }
+        r.donor = donor; r.sentAt = now(); r.status = 'sent';
+        return split ? { split } : {};
+      },
       'taxi.received': a => {
         const r = owned(db.requests, a.id, a.owner);
         if (r.status !== 'sent') bad('아직 보냈다는 표시가 없어요.');
@@ -228,5 +243,5 @@
       }
     };
   }
-  return { create, DEFAULTS, PAY_HOSTS, BANKS, PLACES, REPORTS };
+  return { create, DEFAULTS, PAY_HOSTS, BANKS, PLACES, REPORTS, SPLIT_MIN, half };
 });
