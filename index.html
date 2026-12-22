@@ -214,7 +214,9 @@ function setupGoogle(){
   const g=!!S.googleClientId;$('gArea').hidden=!g;$('mArea').hidden=g;
   if(!g||gReady)return;gReady=true;
   const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
-  s.onload=()=>{try{google.accounts.id.initialize({client_id:S.googleClientId,hd:'g.skku.edu',ux_mode:'popup',auto_select:false,
+  s.onload=()=>{try{// 폰(특히 아이폰 사파리)은 팝업 탭이 돌아오지 않아 페이지 이동 방식, 컴퓨터는 팝업 방식
+  const mobile=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+  google.accounts.id.initialize(mobile?{client_id:S.googleClientId,hd:'g.skku.edu',ux_mode:'redirect',login_uri:location.origin+'/auth/google',auto_select:false}:{client_id:S.googleClientId,hd:'g.skku.edu',ux_mode:'popup',auto_select:false,
       callback:res=>act(async()=>{const o=await call('auth.google',{credential:res.credential});auth=o.token;try{localStorage.setItem('skku-auth',auth)}catch{};sig=''},'학교 계정 인증이 끝났어요. 이제 요청을 올릴 수 있어요.')});
     google.accounts.id.renderButton($('gBtn'),{theme:'outline',size:'large',text:'signin_with',shape:'pill',width:Math.min(320,$('gBtn').clientWidth||300),locale:'ko'})}catch{say('구글 로그인을 불러오지 못했어요. 새로고침해 주세요.')}};
   s.onerror=()=>{gReady=false;say('구글 로그인을 불러오지 못했어요. 다른 브라우저로 열어 주세요.')};
