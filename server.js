@@ -115,6 +115,27 @@ const readPhoto = v => {
 };
 
 // 요청이 없어도 5분마다 만료(15분 선점, 48시간 삭제, 지난 카풀)를 처리한다
+// 방문자 수: 주소(IP)를 해시로만 남겨 같은 주소는 한 명으로 센다. 원래 주소는 저장하지 않는다
+const VISITS = path.join(DIR, 'visits.json');
+const visits = new Map();
+try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(VISITS, 'utf8')))) visits.set(k, v); } catch {}
+let visitsDirty = false;
+const seen = req => {
+  const raw = String(req.headers['x-real-ip'] || req.socket.remoteAddress);
+  const h = crypto.createHmac('sha256', salt).update('v|' + raw).digest('base64url').slice(0, 12);
+  const t = Date.now(), v = visits.get(h);
+  if (v) v[1] = t; else visits.set(h, [t, t]);
+  visitsDirty = true;
+};
+const saveVisits = () => { if (!visitsDirty) return; visitsDirty = false; try { fs.writeFileSync(VISITS + '.tmp', JSON.stringify(Object.fromEntries(visits))); fs.renameSync(VISITS + '.tmp', VISITS); } catch (e) { console.error('방문 기록 저장 실패:', e.message); } };
+setInterval(saveVisits, 30e3).unref();
+process.on('SIGTERM', () => { saveVisits(); process.exit(0); });
+const visitStats = () => {
+  const t = Date.now(), d = new Date(t + 9 * 3600e3); d.setUTCHours(0, 0, 0, 0); const today = d.getTime() - 9 * 3600e3;
+  let day = 0, hour = 0, now = 0;
+  for (const [f, l] of visits.values()) { if (l >= today) day++; if (l >= t - 3600e3) hour++; if (l >= t - 5 * 60e3) now++; }
+  return { total: visits.size, today: day, hour, now };
+};
 setInterval(() => { try { store.run('state', {}, {}); save(); } catch (e) { console.error('정리 작업 실패:', e.message); } }, 5 * 60e3).unref();
 process.on('uncaughtException', e => console.error('예상 못한 오류:', e && e.message));
 process.on('unhandledRejection', e => console.error('예상 못한 오류:', e && e.message));
@@ -161,7 +182,7 @@ function googleReturn(req, res) {
 
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
-  if (req.method === 'GET' && url === '/') return send(res, 200, 'text/html', page);
+  if (req.method === 'GET' && url === '/') { seen(req); return send(res, 200, 'text/html', page); }
   if (req.method === 'GET' && url === '/privacy') return send(res, 200, 'text/html', privacy);
   if (req.method === 'GET' && url === '/core.js') return send(res, 200, 'text/javascript', core);
   // 구글 로그인 리디렉트 방식: 구글이 이 주소로 폼을 보내면 확인하고 사이트로 돌려보낸다
@@ -208,7 +229,9 @@ const server = http.createServer((req, res) => {
       if (name === 'taxi.add') { photo = readPhoto(args.photo); args.photo = !!photo; }
       const dev = String(req.headers['x-device'] || '').replace(/[^\w-]/g, '').slice(0, 32);
       const mail = store.mailOf(String(req.headers['x-auth'] || ''));
+      if (name === 'state') seen(req);
       const out = store.run(name, args, { ip, dev, admin, mail });
+      if (name === 'admin.list') out.visits = visitStats();
       // 나눠 보내서 남은 금액이 새 요청으로 올라가면 이용내역 사진도 같이 쓴다
       if (name === 'taxi.sent' && out.split) { try { if (fs.existsSync(pic(args.id))) fs.copyFileSync(pic(args.id), pic(out.split)); } catch {} }
       if (photo) {

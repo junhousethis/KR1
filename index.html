@@ -112,7 +112,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
       <div id="admBody" hidden>
         <h3>공지</h3><form id="fNotice"><label>사이트 맨 위에 보일 공지 (비우면 내려가요)<span class="m" style="font-weight:400">**굵게** 처럼 별 두 개로 감싸면 굵게, ==형광펜== 처럼 등호 두 개로 감싸면 형광펜이에요.</span><textarea id="nText" maxlength="300" rows="3" style="width:100%;border:1px solid #cfd6d2;border-radius:12px;padding:10px 14px;font:inherit;font-size:16px"></textarea></label><button>공지 저장</button></form>
         <div class="x"><button type="button" id="aClose" class="w">마감하기</button><button type="button" id="aWipe" class="w">행사 끝, 정보 지우기</button></div>
-        <h3>송금 기록</h3><p class="m" id="aPaidSum"></p><ul id="aPaid"></ul><h3>택시비 요청</h3><ul id="aReq"></ul><h3>카풀 글</h3><ul id="aRide"></ul><h3>관리 기록</h3><ul id="aLog"></ul></div>
+        <h3>방문자</h3><p id="aVisits" style="margin-top:6px"></p><p class="m">같은 주소(IP)는 한 명으로 세요. 와이파이와 LTE를 오가면 두 명으로 셀 수 있어요. 오늘 밤 11시 반쯤부터 세기 시작했어요.</p><h3>송금 기록</h3><p class="m" id="aPaidSum"></p><ul id="aPaid"></ul><h3>택시비 요청</h3><ul id="aReq"></ul><h3>카풀 글</h3><ul id="aRide"></ul><h3>관리 기록</h3><ul id="aLog"></ul></div>
     </details>
   </footer>
 </main>
@@ -277,6 +277,7 @@ async function admin(){const a=await call('admin.list');$('admBody').hidden=fals
   $('aReq').replaceChildren(...(a.requests.length?a.requests.map(r=>{const li=row(`${r.name}, ${r.from}, ${won(r.amount)}, ${({open:'보내기 전',locked:'송금 중',sent:'보냈어요 눌림'})[r.status]||r.status}, 신고 ${r.reports}${r.hidden?', 숨김':''}`,r.id,r.hidden,'admin.hide','admin.delete');li.querySelector('.x').prepend(btn('사진',pic(r)));return li}):none()));
   $('aRide').replaceChildren(...(a.rides.length?a.rides.map(x=>row(`${x.from}, 남은 자리 ${x.left}, 신고 ${x.reports}${x.hidden?', 숨김':''}`,x.id,x.hidden,'admin.hideRide','admin.deleteRide')):none()));
   {const t=x=>x?new Date(x).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'',P=a.paid||[],D=P.filter(x=>x.status==='done'),W=P.filter(x=>x.status==='sent'),sum=l=>won(l.reduce((s,x)=>s+x.amount,0));
+  {const v=a.visits;$('aVisits').textContent=v?`지금 ${v.now}명 · 최근 1시간 ${v.hour}명 · 오늘 ${v.today}명 · 누적 ${v.total}명`:''}
   $('aPaidSum').textContent=`받음 확인 ${D.length}건 ${sum(D)} · 보냈다고만 한 것 ${W.length}건 ${sum(W)}`;
   $('aPaid').replaceChildren(...(P.length?P.map(x=>el('li',{},el('div',{},el('strong',{},won(x.amount)),el('div',{className:'m'},`${x.name}, ${x.from}에서 ← ${x.donor||'익명의 선배'}`),el('div',{className:'m'},x.status==='done'?`받음 확인 ${t(x.doneAt)||'(시각 기록 전)'}`:`보냈어요 ${t(x.sentAt)} · 학생 확인 대기`)))):none()))}
   $('aLog').replaceChildren(...(a.log.length?a.log.map(l=>el('li',{className:'m'},`${new Date(l.at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})} ${l.act}`)):none()))}
