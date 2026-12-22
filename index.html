@@ -49,6 +49,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
 .ch-box{max-height:230px;overflow-y:auto;margin-top:10px;padding:14px 4px;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}.ch-box::-webkit-scrollbar{display:none}
 #cheerList li{font-family:"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif;font-size:14.5px;line-height:1.65;color:#2b3a33;padding:12px 6px}
 #cheerList li+li{border-top:1px dashed #d9e2dc}
+#cheerList li.only{font-size:13px;color:var(--mute);padding:8px 6px}
 #cheerList .by{display:block;font-family:Pretendard,sans-serif;font-size:12px;color:var(--mute);margin-top:3px}
 #msg{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:12px;width:max-content;max-width:calc(100vw - 32px);z-index:9;margin:0;border:0}
 </style>
@@ -195,7 +196,7 @@ function fmt(t){const out=[];const re=/\*\*([^*\n]+)\*\*|==([^=\n]+)==/g;let i=0
 // 선배들이 남긴 말: 맨 아래에 작게, 천천히 흘러가고 손으로도 넘겨 볼 수 있다
 let chSig='',adminShown=false;
 function drawCheers(){const L=S.cheers||[];$('cheers').hidden=!L.length;const k=JSON.stringify(L);if(k===chSig)return;chSig=k;
-  $('cheerList').replaceChildren(...L.map(c=>el('li',{},`“${c.t}”`,c.by?el('span',{className:'by'},`— ${c.by}`):'',key?el('button',{type:'button',className:'t',style:'min-height:32px;font-size:12px',on:()=>{if(confirm('이 한마디를 사이트에서 숨길까요?'))act(async()=>{await call('admin.hideCheer',{id:c.id});chSig=''},'숨겼어요.')}},'숨기기 (관리자)'):'')))}
+  $('cheerList').replaceChildren(...L.map(c=>el('li',c.t?{}:{className:'only'},c.t?`“${c.t}”`:'마음을 보탰어요',c.by?el('span',{className:'by'},`— ${c.by}`):'',key?el('button',{type:'button',className:'t',style:'min-height:32px;font-size:12px',on:()=>{if(confirm('이 한마디를 사이트에서 숨길까요?'))act(async()=>{await call('admin.hideCheer',{id:c.id});chSig=''},'숨겼어요.')}},'숨기기 (관리자)'):'')))}
 {let hold=0;const box=$('chBox'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   for(const ev of ['pointerdown','touchstart','wheel'])box.addEventListener(ev,()=>{hold=Date.now()+4000},{passive:true});
   if(!still)setInterval(()=>{if(box.offsetParent===null||Date.now()<hold||box.scrollHeight<=box.clientHeight)return;if(box.scrollTop+box.clientHeight>=box.scrollHeight-1){hold=Date.now()+2500;setTimeout(()=>box.scrollTo({top:0,behavior:'smooth'}),2000)}else box.scrollTop+=1},50)}
@@ -314,6 +315,9 @@ try{const k=live&&sessionStorage.getItem('skku-admin');if(k){key=k;$('adm').open
 const tab=v=>{for(const [b,x] of [['tabRide','ride'],['tabTaxi','taxi']]){$(x).hidden=x!==v;$(b).className=x===v?'':'w';$(b).setAttribute('aria-pressed',x===v)}};
 const route=()=>tab(location.hash==='#ride'?'ride':'taxi');
 $('tabRide').onclick=()=>{location.hash='ride';tab('ride')};$('tabTaxi').onclick=()=>{location.hash='taxi';tab('taxi')};addEventListener('hashchange',route);route();
+// 열어 둔 화면도 15초마다 새로 불러온다. 다른 앱에 갔다 돌아오면 바로 새로 불러온다
+setInterval(()=>{if(!document.hidden&&!busy)refresh().catch(()=>{})},15e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)refresh().catch(()=>{})});
 refresh().catch(()=>{for(const i of ['reqs','rides'])$(i).replaceChildren(el('p',{className:'m',style:'padding:16px 0'},'서버에 연결하지 못했어요. 잠시 뒤 새로고침해 주세요.'))});setInterval(()=>{if(!document.hidden&&!busy)refresh().catch(()=>{})},8000);
 }
 </script>

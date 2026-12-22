@@ -97,7 +97,8 @@
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
           .map(({ id, name, from, to, amount, status, until, at, msg, donor, cheer, splitOf, sentAt }) => ({ id, name, from, to, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', cheer: status === 'sent' ? (cheer || '') : '', splitOf: splitOf || '', autoAt: status === 'sent' ? (sentAt || at) + AUTO : 0 })),
         // 사이트 맨 아래에 보이는 선배들의 한마디. 학생 이름이나 금액은 넣지 않는다
-        cheers: db.requests.filter(r => r.cheer && !r.cheerHidden && (r.status === 'sent' || r.status === 'done')).sort((a, b) => (b.sentAt || b.at) - (a.sentAt || a.at)).slice(0, 100).map(r => ({ id: r.id, t: r.cheer, by: r.donor || '' })),
+        // 한마디가 없고 이름만 적은 분도 '마음을 보탰어요'로 보인다
+        cheers: db.requests.filter(r => (r.cheer || r.donor) && !r.cheerHidden && (r.status === 'sent' || r.status === 'done')).sort((a, b) => (b.sentAt || b.doneAt || b.at) - (a.sentAt || a.doneAt || a.at)).slice(0, 150).map(r => ({ id: r.id, t: r.cheer || '', by: r.donor || '' })),
         waiting: new Set(db.requests.filter(r => !r.hidden && ['open', 'locked'].includes(r.status)).map(r => r.splitOf || r.id)).size,
         taxi: { count: doneCount(), sum: total() },
         rides: db.rides.filter(x => !x.hidden).sort((a, b) => a.leave - b.leave)
