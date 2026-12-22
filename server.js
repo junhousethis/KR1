@@ -121,6 +121,7 @@ process.on('unhandledRejection', e => console.error('예상 못한 오류:', e &
 
 const page = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').replace('data-mode="demo"', 'data-mode="live"');
 const core = fs.readFileSync(path.join(__dirname, 'core.js'));
+const privacy = fs.readFileSync(path.join(__dirname, 'privacy.html'), 'utf8');
 const hash = s => crypto.createHash('sha256').update(s).digest();
 const isAdmin = k => KEY.length >= 12 && crypto.timingSafeEqual(hash(String(k || '')), hash(KEY));
 const tries = new Map();
@@ -137,6 +138,7 @@ const json = (res, code, o) => send(res, code, 'application/json', JSON.stringif
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (req.method === 'GET' && url === '/') return send(res, 200, 'text/html', page);
+  if (req.method === 'GET' && url === '/privacy') return send(res, 200, 'text/html', privacy);
   if (req.method === 'GET' && url === '/core.js') return send(res, 200, 'text/javascript', core);
   if (req.method !== 'POST' || !url.startsWith('/api/')) return send(res, 404, 'text/plain', '없는 주소입니다.');
   if (!String(req.headers['content-type']).startsWith('application/json')) return json(res, 415, { error: '잘못된 요청이에요.' });
