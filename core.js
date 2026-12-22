@@ -5,6 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   // 4만 원 이상 요청은 절반(100원 단위 내림)만 보낼 수 있다. 남은 금액은 새 요청으로 다시 올라간다
   const SPLIT_MIN = 40000, half = n => Math.floor(n / 200) * 100;
+  const PER_PERSON = 2;
   const LOCK = 7 * 60e3, KEEP = 48 * 3600e3;
   const PAY_HOSTS = ['qr.kakaopay.com', 'toss.me'];
   const BANKS = ['카카오뱅크', '토스뱅크', '국민', '신한', '우리', '하나', '농협', '기업', 'SC제일', '새마을', '우체국', '케이뱅크'];
@@ -111,7 +112,8 @@
         if (a.photo !== true) bad('인사캠까지 온 택시·기차·버스 이용내역 사진을 올려 주세요.');
         if (cfg.requireMail) {
           if (!ctx.mail) bad('학교 메일 인증을 먼저 해 주세요.');
-          if (db.requests.some(x => x.mail === ctx.mail && x.status !== 'closed')) bad('학교 메일 하나당 요청은 1건만 할 수 있어요.');
+          // 한 사람당 2건까지 (예: 기차 + 역에서 학교까지 택시). 반으로 나눈 짝은 1건으로 센다
+          if (new Set(db.requests.filter(x => x.mail === ctx.mail && x.status !== 'closed').map(x => x.splitOf || x.id)).size >= PER_PERSON) bad('학교 계정 하나당 요청은 ' + PER_PERSON + '건까지 할 수 있어요.');
           r.mail = ctx.mail;
         }
         // 연속 클릭으로 같은 요청이 두 번 들어오는 것 막기
@@ -212,7 +214,7 @@
         requests: db.requests.filter(r => r.status !== 'done' && r.status !== 'closed')
           .map(r => ({ id: r.id, name: r.name, from: r.from, amount: r.amount, status: r.status, hidden: !!r.hidden, reports: r.reports.length,
             // 같은 계좌로 올라온 다른 요청 수(반으로 나눈 짝은 빼고). 한 사람이 여러 번 받는지 보는 용도
-            sameAcct: r.pay ? db.requests.filter(x => x !== r && x.pay && x.pay.no === r.pay.no && (x.splitOf || x.id) !== (r.splitOf || r.id)).length : 0 })),
+            sameAcct: r.pay ? db.requests.filter(x => x !== r && x.pay && x.pay.no === r.pay.no && (x.splitOf || x.id) !== (r.splitOf || r.id) && !(r.mail && x.mail === r.mail)).length : 0 })),
         rides: db.rides.map(x => ({ id: x.id, from: x.from, left: left(x), hidden: !!x.hidden, reports: x.reports.length })),
         log: db.log.slice(-40).reverse(),
         // 송금 기록: 보냈어요가 눌린 것과 받았어요까지 끝난 것. 계좌는 넣지 않는다
