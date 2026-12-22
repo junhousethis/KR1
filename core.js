@@ -71,7 +71,7 @@
     const shut = () => db.closed || total() >= cfg.totalCap;
     const owned = (list, id, t) => { const r = find(list, id); if (!t || r.owner !== t) bad('올린 브라우저에서만 할 수 있어요.'); return r; };
     const claimed = (id, t) => { const r = find(db.requests, id); if (r.status !== 'locked' || !t || r.claim !== t) bad('시간이 지나 다른 분께 넘어갔어요.'); return r; };
-    const reopen = r => { r.status = 'open'; delete r.lastClaim; delete r.lastSender; delete r.claim; delete r.until; delete r.donor; delete r.sentAt; };
+    const reopen = r => { r.status = 'open'; delete r.lastClaim; delete r.lastSender; delete r.claim; delete r.until; delete r.donor; delete r.cheer; delete r.sentAt; };
     const report = (x, ctx) => { const w = (ctx.ip || 'x') + (ctx.dev || ''); if (!x.reports.includes(w)) x.reports.push(w); if (x.reports.length >= REPORTS) x.hidden = true; return {}; };
     const note = (act, id) => { db.log.push({ at: now(), act, id: id || '' }); if (db.log.length > 300) db.log.splice(0, db.log.length - 300); };
     const left = x => x.seats - x.joins.length;
@@ -91,7 +91,7 @@
       state: () => ({
         now: now(), taxiMax: cfg.taxiMax, closed: shut(), openAt: cfg.openAt, requireMail: !!cfg.requireMail, googleClientId: cfg.googleClientId || '', notice: db.notice || '',
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
-          .map(({ id, name, from, to, amount, status, until, at, msg, donor, splitOf }) => ({ id, name, from, to, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', splitOf: splitOf || '' })),
+          .map(({ id, name, from, to, amount, status, until, at, msg, donor, cheer, splitOf }) => ({ id, name, from, to, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', cheer: status === 'sent' ? (cheer || '') : '', splitOf: splitOf || '' })),
         waiting: new Set(db.requests.filter(r => !r.hidden && ['open', 'locked'].includes(r.status)).map(r => r.splitOf || r.id)).size,
         taxi: { count: doneCount(), sum: total() },
         rides: db.rides.filter(x => !x.hidden).sort((a, b) => a.leave - b.leave)
@@ -143,7 +143,7 @@
       'taxi.sent': a => {
         const late = db.requests.find(x => x.id === a.id && x.status === 'open' && a.claim && x.lastClaim === a.claim);
         if (late) { late.status = 'locked'; late.claim = a.claim; late.sender = late.lastSender; }
-        const r = claimed(a.id, a.claim), donor = opt(a.donor, 12, '보낸 분 이름');
+        const r = claimed(a.id, a.claim), donor = opt(a.donor, 12, '보낸 분 이름'), cheer = opt(a.note, 60, '후배에게 한마디');
         let split = '';
         if (a.part != null && Number(a.part) !== r.amount) {
           const part = Number(a.part);
@@ -153,7 +153,7 @@
           if (r.by) rest.by = r.by;
           r.amount = part; if (!r.splitOf) r.splitOf = r.id; db.requests.push(rest); split = rest.id;
         }
-        r.donor = donor; r.sentAt = now(); r.status = 'sent';
+        r.donor = donor; r.cheer = cheer; r.sentAt = now(); r.status = 'sent';
         return split ? { split } : {};
       },
       'taxi.received': a => {
@@ -217,7 +217,7 @@
         log: db.log.slice(-40).reverse(),
         // 송금 기록: 보냈어요가 눌린 것과 받았어요까지 끝난 것. 계좌는 넣지 않는다
         paid: db.requests.filter(r => r.status === 'sent' || r.status === 'done')
-          .map(r => ({ name: r.name, from: r.from, amount: r.amount, donor: r.donor || '', status: r.status, sentAt: r.sentAt || 0, doneAt: r.doneAt || 0, at: r.at }))
+          .map(r => ({ name: r.name, from: r.from, amount: r.amount, donor: r.donor || '', cheer: r.cheer || '', status: r.status, sentAt: r.sentAt || 0, doneAt: r.doneAt || 0, at: r.at }))
           .sort((x, y) => (y.doneAt || y.sentAt || y.at) - (x.doneAt || x.sentAt || x.at))
       }),
       'admin.hide': a => { const r = find(db.requests, a.id); r.hidden = !r.hidden; if (!r.hidden) r.reports = []; note(r.hidden ? '요청 숨김' : '요청 다시 보임', r.id); return {}; },
