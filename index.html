@@ -264,7 +264,9 @@ async function admin(){const a=await call('admin.list');$('admBody').hidden=fals
   try{sessionStorage.setItem('skku-admin',key)}catch{}
   const go=(n,id,m)=>()=>act(async()=>{await call(n,{id});await admin()},m),none=()=>[el('li',{className:'m'},'없음')];
   const row=(t,id,hidden,hide,del)=>el('li',{},el('span',{},t),el('div',{className:'x'},btn(hidden?'다시 보이기':'숨기기',go(hide,id,'바꿨어요.'),'w'),btn('삭제',go(del,id,'삭제했어요.'),'w')));
-  $('aReq').replaceChildren(...(a.requests.length?a.requests.map(r=>row(`${r.name}, ${r.from}, ${won(r.amount)}, 신고 ${r.reports}${r.hidden?', 숨김':''}`,r.id,r.hidden,'admin.hide','admin.delete')):none()));
+  const pic=r=>()=>act(async()=>{const o=await call('admin.photo',{id:r.id});const img=el('img',{alt:'학생이 올린 이용내역 사진'});img.style.cssText='width:100%;max-height:70vh;object-fit:contain;border-radius:12px;background:#f4f6f5;margin-top:14px';if(o.src)img.src=o.src;
+    sheet.replaceChildren(el('h2',{},won(r.amount)),el('p',{className:'m'},`${r.name}, ${r.from}에서 · ${({open:'보내기 전',locked:'송금 중',sent:'보냈어요 눌림'})[r.status]||r.status}`),o.src?img:el('p',{className:'m'},'사진이 없어요.'),el('div',{className:'stack'},btn('닫기',()=>sheet.close(),'w')));if(!sheet.open)sheet.showModal()});
+  $('aReq').replaceChildren(...(a.requests.length?a.requests.map(r=>{const li=row(`${r.name}, ${r.from}, ${won(r.amount)}, ${({open:'보내기 전',locked:'송금 중',sent:'보냈어요 눌림'})[r.status]||r.status}, 신고 ${r.reports}${r.hidden?', 숨김':''}`,r.id,r.hidden,'admin.hide','admin.delete');li.querySelector('.x').prepend(btn('사진',pic(r)));return li}):none()));
   $('aRide').replaceChildren(...(a.rides.length?a.rides.map(x=>row(`${x.from}, 남은 자리 ${x.left}, 신고 ${x.reports}${x.hidden?', 숨김':''}`,x.id,x.hidden,'admin.hideRide','admin.deleteRide')):none()));
   {const t=x=>x?new Date(x).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'',P=a.paid||[],D=P.filter(x=>x.status==='done'),W=P.filter(x=>x.status==='sent'),sum=l=>won(l.reduce((s,x)=>s+x.amount,0));
   $('aPaidSum').textContent=`받음 확인 ${D.length}건 ${sum(D)} · 보냈다고만 한 것 ${W.length}건 ${sum(W)}`;

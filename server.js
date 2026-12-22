@@ -213,7 +213,7 @@ const server = http.createServer((req, res) => {
         try { fs.writeFileSync(pic(out.id), photo, { mode: 0o600 }); }
         catch (e) { store.db.requests = store.db.requests.filter(r => r.id !== out.id); throw e; }
       }
-      if (name === 'taxi.photo') {
+      if (name === 'taxi.photo' || name === 'admin.photo') {
         const f = pic(out.id);
         return json(res, 200, { src: fs.existsSync(f) ? 'data:image/jpeg;base64,' + fs.readFileSync(f).toString('base64') : '' });
       }
