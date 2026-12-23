@@ -108,7 +108,7 @@
       state: (_, ctx) => ({
         now: now(), taxiMax: cfg.taxiMax, closed: shut(), openAt: cfg.openAt, requireMail: !!cfg.requireMail, googleClientId: cfg.googleClientId || '', notice: db.notice || '',
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
-          .map(({ id, name, from, to, amount, status, until, at, msg, donor, cheer, splitOf, sentAt, autoAt: auto, mail, owner }) => ({ ...(ctx.mail && mail === ctx.mail ? { owner } : {}), id, name, from, to, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', cheer: status === 'sent' ? (cheer || '') : '', splitOf: splitOf || '', autoAt: status === 'sent' ? autoAt({ autoAt: auto, sentAt, at }) : 0 })),
+          .map(({ id, name, from, to, amount, status, until, at, msg, donor, cheer, splitOf, sentAt, autoAt: auto, mail, owner, home }) => ({ ...(ctx.mail && mail === ctx.mail ? { owner } : {}), id, name, from, to, home: !!home, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', cheer: status === 'sent' ? (cheer || '') : '', splitOf: splitOf || '', autoAt: status === 'sent' ? autoAt({ autoAt: auto, sentAt, at }) : 0 })),
         // 사이트 맨 아래에 보이는 선배들의 한마디. 학생 이름이나 금액은 넣지 않는다
         // 한마디가 없고 이름만 적은 분도 '마음을 보탰어요'로 보인다
         // 공동 모금에 남긴 말은 관리자가 입금을 확인한 것만 보인다
@@ -125,12 +125,13 @@
         if (shut()) bad('마감했어요. 새 요청은 받지 않아요.');
         const r = {
           id: token(6), owner: token(18), at: now(), status: 'open', reports: [],
-          name: text(a.name, 10, '닉네임'), from: text(a.from, 20, '출발지'), to: place(a.to),
+          name: text(a.name, 10, '닉네임'), // 집에 가는 길은 출발지가 인사캠으로 고정되고, 학생이 적은 곳은 도착지가 된다
+          ...(a.home === true ? { home: true, from: place(), to: text(a.from, 20, '도착지') } : { from: text(a.from, 20, '출발지'), to: place() }),
           amount: int(a.amount, 1000, cfg.taxiMax, '금액은 1,000원부터 ' + cfg.taxiMax.toLocaleString('ko-KR') + '원까지 됩니다.'),
           msg: opt(a.msg, 60, '한마디'),
           pay: payInfo(a)
         };
-        if (a.photo !== true) bad('인사캠까지 온 택시·기차·버스 이용내역 사진을 올려 주세요.');
+        if (a.photo !== true) bad('택시·기차·버스 이용내역 사진을 올려 주세요.');
         if (cfg.requireMail) {
           if (!ctx.mail) bad('학교 메일 인증을 먼저 해 주세요.');
           // 한 사람당 2건까지 (예: 기차 + 역에서 학교까지 택시). 나눠 올라간 건 1건으로 센다
@@ -177,6 +178,7 @@
           if (r.splitOf || r.amount < SPLIT_MIN || part !== half(r.amount)) bad('나눠 보내는 금액이 맞지 않아요. 새로고침해 주세요.');
           const rest = { id: token(6), owner: r.owner, at: r.at, status: 'open', reports: [], name: r.name, from: r.from, to: r.to, msg: r.msg, amount: r.amount - part, pay: { ...r.pay }, splitOf: r.splitOf || r.id };
           if (r.mail) rest.mail = r.mail;
+          if (r.home) rest.home = true;
           if (r.by) rest.by = r.by;
           r.amount = part; if (!r.splitOf) r.splitOf = r.id; db.requests.push(rest); split = rest.id;
         }
@@ -247,14 +249,14 @@
         closed: db.closed, notice: db.notice || '',
         fund: { ...db.fund, gifts: db.fund.gifts.slice(-200).reverse() },
         requests: db.requests.filter(r => r.status !== 'done' && r.status !== 'closed')
-          .map(r => ({ id: r.id, name: r.name, from: r.from, amount: r.amount, status: r.status, hidden: !!r.hidden, reports: r.reports.length,
+          .map(r => ({ id: r.id, name: r.name, from: r.from, to: r.to, home: !!r.home, amount: r.amount, status: r.status, hidden: !!r.hidden, reports: r.reports.length,
             // 같은 계좌로 올라온 다른 요청 수(나눠 올라간 짝은 빼고). 한 사람이 여러 번 받는지 보는 용도
             sameAcct: r.pay ? db.requests.filter(x => x !== r && x.pay && x.pay.no === r.pay.no && (x.splitOf || x.id) !== (r.splitOf || r.id) && !(r.mail && x.mail === r.mail)).length : 0 })),
         rides: db.rides.map(x => ({ id: x.id, from: x.from, left: left(x), hidden: !!x.hidden, reports: x.reports.length })),
         log: db.log.slice(-40).reverse(),
         // 송금 기록: 보냈어요가 눌린 것과 받았어요까지 끝난 것. 계좌는 넣지 않는다
         paid: db.requests.filter(r => r.status === 'sent' || r.status === 'done')
-          .map(r => ({ id: r.id, cheerHidden: !!r.cheerHidden, name: r.name, from: r.from, amount: r.amount, donor: r.donor || '', cheer: r.cheer || '', status: r.status, sentAt: r.sentAt || 0, doneAt: r.doneAt || 0, at: r.at, auto: !!r.auto }))
+          .map(r => ({ id: r.id, cheerHidden: !!r.cheerHidden, name: r.name, from: r.from, to: r.to, home: !!r.home, amount: r.amount, donor: r.donor || '', cheer: r.cheer || '', status: r.status, sentAt: r.sentAt || 0, doneAt: r.doneAt || 0, at: r.at, auto: !!r.auto }))
           .sort((x, y) => (y.doneAt || y.sentAt || y.at) - (x.doneAt || x.sentAt || x.at))
       }),
       'admin.hide': a => { const r = find(db.requests, a.id); r.hidden = !r.hidden; if (!r.hidden) r.reports = []; note(r.hidden ? '요청 숨김' : '요청 다시 보임', r.id); return {}; },
