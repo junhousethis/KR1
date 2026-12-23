@@ -88,7 +88,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
 
   <section id="fund" hidden>
     <div class="fund">
-      <div><h2>귀갓길 교통비 공동 모금</h2><p style="font-size:15px;margin-top:6px">이따 집에 가는 길에 요청이 한꺼번에 몰릴 때를 대비하고, 지금 후원하고 싶어도 남은 요청이 없어 기다리시는 분들을 위해 새로 만들었어요. 서버 운영비로도 이용됩니다.</p></div>
+      <div><h2>귀갓길 교통비 공동 모금</h2><p style="font-size:15px;margin-top:6px">택시비를 지원하고 싶어서 계속 새로고침하며 기다리시는 분들을 위해 만들었어요. 모인 돈은 이따 집에 가는 길 요청이 몰릴 때 쓰고, 서버 운영비로도 이용됩니다.</p><p style="font-size:15px;margin-top:8px"><b>5만 원 정도까지 소액만 부탁드려요.</b></p></div>
       <div><p class="m">지금까지 모인 금액</p><p class="big" id="fRaised"></p></div>
       <div class="fb" aria-hidden="true"><i id="fBar"></i></div>
       <div class="r" style="font-size:14px"><span>쓴 금액 <b id="fUsed"></b></span><span>남은 금액 <b id="fLeft"></b></span></div>
@@ -241,7 +241,7 @@ function giveFund(){const f=S.fund;if(!f||f.full)return;let amt=30000,own=false;
   const paint=()=>{sheet.querySelector('h2').textContent=won(amt);const a=sheet.querySelector('a[href^="supertoss:"]');if(a)a.href=a.href.replace(/amount=\d*/,'amount='+amt)};
   ci.oninput=()=>{const n=num(ci.value);amt=Number.isInteger(n)&&n>0?n:0;paint()};
   const show=()=>{seg.replaceChildren(...[[10000,'1만 원'],[30000,'3만 원'],[50000,'5만 원'],[0,'직접']].map(([v,t])=>{const on=v?!own&&amt===v:own;return el('button',{type:'button',style:'min-width:0;flex:1 1 0','aria-pressed':String(on),on:()=>{own=!v;if(v)amt=v;else ci.oninput();show();if(!v)ci.focus()}},t)}));cl.hidden=!own;
-    openSheet(amt,'귀갓길 교통비와 서버 운영비에 써요. 남은 금액을 어떻게 쓸지는 추후 공지할게요.',{bank:f.bank,no:f.no,holder:f.holder},el('div',{className:'stack'},el('label',{},'후배에게 한마디 남기기 (선택)',cn),el('label',{},'보낸 분 이름 (선택)',dn)),
+    openSheet(amt,'귀갓길 교통비와 서버 운영비에 써요. 5만 원 정도까지 소액만 부탁드려요. 남은 금액을 어떻게 쓸지는 추후 공지할게요.',{bank:f.bank,no:f.no,holder:f.holder},el('div',{className:'stack'},el('label',{},'후배에게 한마디 남기기 (선택)',cn),el('label',{},'보낸 분 이름 (선택)',dn)),
       ()=>{if(amt<1000)return say('보낼 금액을 1,000원 이상으로 적어 주세요.');act(async()=>{await call('fund.sent',{amount:amt,donor:dn.value,note:cn.value});sheet.close()},'고마워요. 모인 금액은 통장을 확인한 뒤 바뀌어요.')},null,el('div',{},seg,cl))};
   show()}
 $('fGive').onclick=giveFund;
