@@ -69,6 +69,8 @@
     const db = { requests: [], rides: [], strikes: {}, log: [], verified: {}, notice: '', closed: false, ...saved };
     // 잘못 걸린 전체 마감을 한 번만 푼다. 이후에는 관리자 '마감하기'가 그대로 유지된다
     if (db.closedOnce !== 'reopened') { db.closed = false; db.closedOnce = 'reopened'; }
+    // 보내기 멈춤: 이 기능이 처음 올라갈 때 운영 중인 사이트는 멈춘 채로 시작한다. 이후에는 관리자 버튼이 정한다
+    if (db.paused === undefined) db.paused = db.requests.length > 0;
     for (const x of db.rides) x.joins = x.joins || [];
     // 공동 모금: 계좌는 관리자 화면에서만 넣고(코드에 적지 않는다), 공개(on)하기 전에는 아무 데도 안 보인다
     db.fund = { on: false, bank: '', no: '', holder: '', raised: 0, used: 0, gifts: [], ...db.fund };
@@ -115,7 +117,7 @@
     const acts = {
       // 같은 학교 계정으로 로그인한 본인에게만 owner를 돌려줘서, 다른 브라우저에서도 '받았어요'가 보이게 한다
       state: (_, ctx) => ({
-        now: now(), taxiMax: cfg.taxiMax, closed: shut(), openAt: cfg.openAt, requireMail: !!cfg.requireMail, googleClientId: cfg.googleClientId || '', notice: db.notice || '',
+        now: now(), taxiMax: cfg.taxiMax, closed: shut(), paused: !!db.paused, openAt: cfg.openAt, requireMail: !!cfg.requireMail, googleClientId: cfg.googleClientId || '', notice: db.notice || '',
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
           .map(({ id, name, from, to, amount, status, until, at, msg, donor, cheer, splitOf, sentAt, autoAt: auto, mail, owner, home }) => ({ ...(ctx.mail && mail === ctx.mail ? { owner } : {}), id, name, from, to, home: !!home, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', cheer: status === 'sent' ? (cheer || '') : '', splitOf: splitOf || '', autoAt: status === 'sent' ? autoAt({ autoAt: auto, sentAt, at }) : 0 })),
         // 사이트 맨 아래에 보이는 선배들의 한마디. 학생 이름이나 금액은 넣지 않는다
@@ -165,6 +167,8 @@
         return { id: r.id, owner: r.owner };
       },
       'taxi.claim': (a, ctx) => {
+        // 이미 맡은 사람의 보냈어요·안 보낼래요는 막지 않는다. 막으면 같은 학생에게 두 번 갈 수 있다
+        if (db.paused) bad('지금은 보내기를 잠시 멈췄어요.');
         const r = find(db.requests, a.id);
         if (r.hidden || r.status !== 'open') bad('방금 다른 분이 맡았어요.');
         if ((db.strikes[who(ctx)] || 0) >= 2) bad('받지 못했다는 신고가 2번 쌓여 보내기를 할 수 없어요.');
@@ -255,7 +259,7 @@
 
       // 총무
       'admin.list': () => ({
-        closed: db.closed, notice: db.notice || '',
+        closed: db.closed, paused: !!db.paused, notice: db.notice || '',
         fund: { ...db.fund, gifts: db.fund.gifts.slice(-200).reverse() },
         requests: db.requests.filter(r => r.status !== 'done' && r.status !== 'closed')
           .map(r => ({ id: r.id, name: r.name, from: r.from, to: r.to, home: !!r.home, amount: r.amount, status: r.status, hidden: !!r.hidden, reports: r.reports.length,
@@ -298,6 +302,7 @@
       },
       'admin.deleteRide': a => { const x = find(db.rides, a.id); db.rides.splice(db.rides.indexOf(x), 1); note('카풀 삭제', x.id); return {}; },
       'admin.notice': a => { db.notice = String(a.text ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, 300); note(db.notice ? '공지 변경' : '공지 내림'); return {}; },
+      'admin.pause': a => { db.paused = a.on === true; note(db.paused ? '보내기 멈춤' : '보내기 다시 켬'); return {}; },
       'admin.close': () => { db.closed = !db.closed; note(db.closed ? '전체 마감' : '마감 풀기'); return {}; },
       'admin.wipe': () => {
         db.strikes = {}; db.verified = {};
