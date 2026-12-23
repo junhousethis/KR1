@@ -21,6 +21,8 @@
   const PAY_HOSTS = ['qr.kakaopay.com', 'toss.me'];
   const BANKS = ['카카오뱅크', '토스뱅크', '국민', '신한', '우리', '하나', '농협', '기업', 'SC제일', '새마을', '우체국', '케이뱅크'];
   const GIFT_AUTO = 100000;   // 공동 모금: 이 금액까지는 '보냈어요'만으로 더하고, 넘으면 관리자가 확인한다
+  // 이 시간 동안은 새 보내기를 자동으로 멈춘다 (한국 시간 12월 24일 오전 3시~9시, 한 번만). 요청은 계속 받는다
+  const PAUSE_FROM = Date.parse('2026-12-24T03:00:00+09:00'), PAUSE_TO = Date.parse('2026-12-24T09:00:00+09:00');
   const PLACES = ['인사캠'];
   const REPORTS = 5;   // 서로 다른 브라우저 신고가 이만큼 쌓이면 숨김
 
@@ -93,6 +95,8 @@
     const doneCount = () => new Set(done().map(r => r.splitOf || r.id)).size;
     // counted: 모인 금액에 더한 것만 표시한다. 이 표시가 있어야 지울 때 다시 뺀다
     const addGift = g => { g.ok = true; g.counted = true; db.fund.raised += g.amount; };
+    const inPause = () => !db.pauseSkip && now() >= PAUSE_FROM && now() < PAUSE_TO;
+    const paused = () => !!db.paused || inPause();
     const fundFull = () => cfg.fundClosed || db.fund.raised >= cfg.totalCap;   // 모금액만 센다
     const shut = () => db.closed;   // 상한은 공동 모금만 멈춘다. 학생 요청은 관리자가 마감할 때만 막는다
     const owned = (list, id, t) => { const r = find(list, id); if (!t || r.owner !== t) bad('올린 브라우저에서만 할 수 있어요.'); return r; };
@@ -117,7 +121,7 @@
     const acts = {
       // 같은 학교 계정으로 로그인한 본인에게만 owner를 돌려줘서, 다른 브라우저에서도 '받았어요'가 보이게 한다
       state: (_, ctx) => ({
-        now: now(), taxiMax: cfg.taxiMax, closed: shut(), paused: !!db.paused, openAt: cfg.openAt, requireMail: !!cfg.requireMail, googleClientId: cfg.googleClientId || '', notice: db.notice || '',
+        now: now(), taxiMax: cfg.taxiMax, closed: shut(), paused: paused(), pausedTo: !db.paused && inPause() ? PAUSE_TO : 0, openAt: cfg.openAt, requireMail: !!cfg.requireMail, googleClientId: cfg.googleClientId || '', notice: db.notice || '',
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
           .map(({ id, name, from, to, amount, status, until, at, msg, donor, cheer, splitOf, sentAt, autoAt: auto, mail, owner, home }) => ({ ...(ctx.mail && mail === ctx.mail ? { owner } : {}), id, name, from, to, home: !!home, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', cheer: status === 'sent' ? (cheer || '') : '', splitOf: splitOf || '', autoAt: status === 'sent' ? autoAt({ autoAt: auto, sentAt, at }) : 0 })),
         // 사이트 맨 아래에 보이는 선배들의 한마디. 학생 이름이나 금액은 넣지 않는다
@@ -168,7 +172,7 @@
       },
       'taxi.claim': (a, ctx) => {
         // 이미 맡은 사람의 보냈어요·안 보낼래요는 막지 않는다. 막으면 같은 학생에게 두 번 갈 수 있다
-        if (db.paused) bad('지금은 보내기를 잠시 멈췄어요.');
+        if (paused()) bad(db.paused ? '지금은 보내기를 잠시 멈췄어요.' : '오전 9시까지 보내기를 멈췄어요.');
         const r = find(db.requests, a.id);
         if (r.hidden || r.status !== 'open') bad('방금 다른 분이 맡았어요.');
         if ((db.strikes[who(ctx)] || 0) >= 2) bad('받지 못했다는 신고가 2번 쌓여 보내기를 할 수 없어요.');
@@ -259,7 +263,7 @@
 
       // 총무
       'admin.list': () => ({
-        closed: db.closed, paused: !!db.paused, notice: db.notice || '',
+        closed: db.closed, paused: paused(), notice: db.notice || '',
         fund: { ...db.fund, gifts: db.fund.gifts.slice(-200).reverse() },
         requests: db.requests.filter(r => r.status !== 'done' && r.status !== 'closed')
           .map(r => ({ id: r.id, name: r.name, from: r.from, to: r.to, home: !!r.home, amount: r.amount, status: r.status, hidden: !!r.hidden, reports: r.reports.length,
@@ -302,7 +306,7 @@
       },
       'admin.deleteRide': a => { const x = find(db.rides, a.id); db.rides.splice(db.rides.indexOf(x), 1); note('카풀 삭제', x.id); return {}; },
       'admin.notice': a => { db.notice = String(a.text ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, 300); note(db.notice ? '공지 변경' : '공지 내림'); return {}; },
-      'admin.pause': a => { db.paused = a.on === true; note(db.paused ? '보내기 멈춤' : '보내기 다시 켬'); return {}; },
+      'admin.pause': a => { db.paused = a.on === true; if (!db.paused && inPause()) db.pauseSkip = true; note(db.paused ? '보내기 멈춤' : '보내기 다시 켬'); return {}; },
       'admin.close': () => { db.closed = !db.closed; note(db.closed ? '전체 마감' : '마감 풀기'); return {}; },
       'admin.wipe': () => {
         db.strikes = {}; db.verified = {};
