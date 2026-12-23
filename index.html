@@ -281,9 +281,11 @@ function drawRides(){
     else if(!own){if(x.closed)box.append(el('span',{className:'m'},'자리가 다 찼어요'));else box.append(btn('참여하기',()=>act(async()=>{const o=await call('ride.join',{id:x.id});joined[x.id]=o.chat},'자리를 잡았어요. 채팅방으로 들어가 주세요.')));box.append(btn('신고',()=>act(()=>call('ride.report',{id:x.id}),'신고했어요.'),'t'))}
     return el('li',{style:'grid-template-columns:1fr'},head,box)};
   for(const b of $('view').children)b.setAttribute('aria-pressed',b.dataset.v===view);
-  if(!S.rides.length)return $('rides').replaceChildren(el('p',{className:'m',style:'padding:16px 0'},'아직 올라온 카풀이 없어요. 먼저 올려 보세요.'));
+  // 출발 시각이 지난 글은 숨긴다. 내가 올렸거나 참여한 글은 채팅방 링크 때문에 남긴다 (서버에서는 출발 2시간 뒤 삭제)
+  const rides=S.rides.filter(x=>x.leave+60e3>S.now||myRides[x.id]||joined[x.id]);
+  if(!rides.length)return $('rides').replaceChildren(el('p',{className:'m',style:'padding:16px 0'},'아직 올라온 카풀이 없어요. 먼저 올려 보세요.'));
   const groups=new Map();
-  for(const x of S.rides){const k=view==='time'?slot(x.leave):area(x.from);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x)}
+  for(const x of rides){const k=view==='time'?slot(x.leave):area(x.from);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x)}
   let list=[...groups];if(view==='area')list.sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],'ko'));
   $('rides').replaceChildren(...list.flatMap(([k,xs])=>[el('h3',{className:'grp'},k,el('span',{},xs.length+'건')),el('ul',{className:'cards'},...xs.map(item))]));
 }
@@ -291,7 +293,7 @@ $('view').onclick=e=>{const v=e.target.dataset?.v;if(v){view=v;drawRides()}};
 async function refresh(){S=await call('state');
   for(const o of [myRides,joined])for(const id in o)if(!S.rides.some(x=>x.id===id))delete o[id];
   for(const id in claims){const r=S.requests.find(x=>x.id===id);if(!r||r.status!=='locked'||S.now>claims[id].until)delete claims[id]}remember();
-  const {now,...rest}=S,s=JSON.stringify([rest,mine,claims,myRides,joined,S.requests.map(r=>r.status==='sent'?waitMin(r):0)]);if(s!==sig){sig=s;draw()}}
+  const {now,...rest}=S,s=JSON.stringify([rest,mine,claims,myRides,joined,S.requests.map(r=>r.status==='sent'?waitMin(r):0),S.rides.filter(x=>x.leave+60e3<=now).length]);if(s!==sig){sig=s;draw()}}
 
 for(const i of ['tBank','fdBank'])$(i).append(...SangsoCore.BANKS.map(b=>el('option',{},b)));
 
@@ -338,7 +340,7 @@ $('fTaxi').onsubmit=e=>{e.preventDefault();const f=e.target,p={bank:$('tBank').v
 const nextAt=(v,now=Date.now())=>{const d=String(v).replace(/\D/g,'');if(!d||d.length>4)return null;const h=+(d.length<=2?d:d.slice(0,-2)),m=d.length<=2?0:+d.slice(-2);if(h>23||m>59)return null;const hs=h>=1&&h<=12?[h%12,h%12+12]:[h],c=[];for(const day of [0,1])for(const x of hs){const t=new Date(now);t.setDate(t.getDate()+day);t.setHours(x,m,0,0);if(t.getTime()>=now-600e3)c.push(t.getTime())}return Math.min(...c)};
 // 숫자를 치면 끝 두 자리 앞에 :를 넣는다 (520 → 5:20)
 $('rTime').oninput=e=>{const d=e.target.value.replace(/\D/g,'').slice(0,4);e.target.value=d.length>2?d.slice(0,-2)+':'+d.slice(-2):d};
-$('fRide').onsubmit=e=>{e.preventDefault();const f=e.target,t=nextAt($('rTime').value);if(!t)return say('출발 시각은 1230처럼 숫자로 써 주세요.');
+$('fRide').onsubmit=e=>{e.preventDefault();const f=e.target,t=nextAt($('rTime').value);if(!t)return say('출발 시각은 1230처럼 숫자로 써 주세요.');if(t<Date.now()-60e3)return say('이미 지난 시간이에요. 출발 시각을 다시 확인해 주세요.');
   act(async()=>{const x=await call('ride.add',{from:$('rFrom').value,leave:t,seats:+$('rSeats').value,chat:$('rChat').value.trim()});myRides[x.id]=x.owner;f.reset();$('askRide').open=false},new Date(t).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})+' 출발로 올렸어요.')};
 async function admin(){const a=await call('admin.list');if(!adminShown){adminShown=true;chSig='';if(S)drawCheers()}$('admBody').hidden=false;$('fKey').hidden=true;if(!nDirty&&document.activeElement!==$('nText'))$('nText').value=a.notice||'';$('aClose').textContent=a.closed?'마감 풀기':'마감하기';
   try{sessionStorage.setItem('skku-admin',key)}catch{}

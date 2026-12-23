@@ -242,6 +242,7 @@
       'ride.join': (a, ctx) => {
         const x = find(db.rides, a.id), w = who(ctx);
         if (x.joins.includes(w)) return { chat: x.chat };
+        if (x.leave + 60e3 <= now()) bad('이미 출발한 카풀이에요.');
         if (x.hidden || x.closed || left(x) <= 0) bad('자리가 다 찼어요.');
         limit(ctx, 'join', 6, 600e3);
         x.joins.push(w); return { chat: x.chat };
