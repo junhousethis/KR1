@@ -26,7 +26,8 @@
 
   const DEFAULTS = {
     taxiMax: 100000,    // 택시비 요청 1건 상한(원)
-    totalCap: 9500000,  // 확인된 총액이 여기 닿으면 새 요청 중단 (1천만원 등록 기준 아래)
+    totalCap: 9500000,  // 직접 송금과 모금을 합쳐 여기 닿으면 공동 모금만 중단
+    fundOpen: false,    // 공동 모금 창구를 사이트에 보일지. false면 탭과 계좌를 숨기고 받지 않는다 (관리자 기록은 그대로)
     openAt: 0,          // 이 시각(ms) 전에는 글을 못 올림. server.js가 OPEN_AT으로 넣는다
     requireMail: false, // 택시비 요청에 학교 계정 인증 필요 여부. server.js가 켠다
     googleClientId: ''  // 구글 로그인용 클라이언트 ID (공개값)
@@ -86,7 +87,7 @@
     // counted: 모인 금액에 더한 것만 표시한다. 이 표시가 있어야 지울 때 다시 뺀다
     const addGift = g => { g.ok = true; g.counted = true; db.fund.raised += g.amount; };
     const fundFull = () => total() + db.fund.raised >= cfg.totalCap;   // 바로 보낸 돈과 모금을 합쳐 상한에 닿으면 모금을 멈춘다
-    const shut = () => db.closed || total() >= cfg.totalCap;
+    const shut = () => db.closed;   // 상한은 공동 모금만 멈춘다. 학생 요청은 관리자가 마감할 때만 막는다
     const owned = (list, id, t) => { const r = find(list, id); if (!t || r.owner !== t) bad('올린 브라우저에서만 할 수 있어요.'); return r; };
     const claimed = (id, t) => { const r = find(db.requests, id); if (r.status !== 'locked' || !t || r.claim !== t) bad('시간이 지나 다른 분께 넘어갔어요.'); return r; };
     const reopen = r => { r.status = 'open'; delete r.lastClaim; delete r.lastSender; delete r.claim; delete r.until; delete r.donor; delete r.cheer; delete r.sentAt; delete r.autoAt; };
@@ -118,7 +119,7 @@
         cheers: [...db.requests.filter(r => r.status === 'sent' || r.status === 'done'), ...db.fund.gifts.filter(g => g.ok)].filter(r => (r.cheer || r.donor) && !r.cheerHidden).sort((a, b) => (b.sentAt || b.doneAt || b.at) - (a.sentAt || a.doneAt || a.at)).slice(0, 150).map(r => ({ id: r.id, t: r.cheer || '', by: r.donor || '' })),
         waiting: new Set(db.requests.filter(r => !r.hidden && ['open', 'locked'].includes(r.status)).map(r => r.splitOf || r.id)).size,
         taxi: { count: doneCount(), sum: total() },
-        fund: db.fund.on ? { raised: db.fund.raised, used: db.fund.used, full: fundFull(), ...(fundFull() ? {} : { bank: db.fund.bank, no: db.fund.no, holder: db.fund.holder }) } : null,
+        fund: cfg.fundOpen && db.fund.on ? { raised: db.fund.raised, used: db.fund.used, full: fundFull(), ...(fundFull() ? {} : { bank: db.fund.bank, no: db.fund.no, holder: db.fund.holder }) } : null,
         rides: db.rides.filter(x => !x.hidden).sort((a, b) => a.leave - b.leave)
           .map(x => ({ id: x.id, from: x.from, to: x.to, leave: x.leave, seats: x.seats, left: left(x), closed: !!x.closed || left(x) <= 0 }))
       }),
@@ -208,7 +209,7 @@
 
       // 공동 모금에 보냈다는 알림. 바로 모인 금액에 더하고 남긴 말도 보인다. 안 들어온 돈은 관리자가 지우면 다시 빠진다
       'fund.sent': (a, ctx) => {
-        if (!db.fund.on || fundFull()) bad('지금은 공동 모금을 받지 않아요.');
+        if (!cfg.fundOpen || !db.fund.on || fundFull()) bad('지금은 공동 모금을 받지 않아요.');
         const g = { id: token(6), at: now(), ok: false, amount: int(a.amount, 1000, 5000000, '금액은 1,000원부터 적어 주세요.'), donor: opt(a.donor, 12, '보낸 분 이름'), cheer: opt(a.note, 60, '한마디') };
         limit(ctx, 'fund', 5, 600e3);
         if (db.fund.gifts.length >= 2000) bad('잠시 뒤에 다시 시도해 주세요.');
