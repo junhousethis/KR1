@@ -13,7 +13,9 @@
     return [n - each * (k - 1), ...Array(k - 1).fill(each)];
   };
   // 보냈어요 뒤 이만큼 '안 들어왔어요'가 없으면 받은 걸로 본다
-  const AUTO = 30 * 60e3;
+  // 완료 시각은 '보냈어요' 때 r.autoAt에 적어 둔다. autoAt이 없는 건 30분으로 안내받은 예전 요청이다
+  const AUTO = 15 * 60e3, OLD_AUTO = 30 * 60e3;
+  const autoAt = r => r.autoAt || (r.sentAt || r.at) + OLD_AUTO;
   const PER_PERSON = 2, PERSON_MAX = 150000;   // 학교 계정 하나당 건수와 합계(원)
   const LOCK = 7 * 60e3, KEEP = 48 * 3600e3;
   const PAY_HOSTS = ['qr.kakaopay.com', 'toss.me'];
@@ -81,7 +83,7 @@
     const shut = () => db.closed || total() >= cfg.totalCap;
     const owned = (list, id, t) => { const r = find(list, id); if (!t || r.owner !== t) bad('올린 브라우저에서만 할 수 있어요.'); return r; };
     const claimed = (id, t) => { const r = find(db.requests, id); if (r.status !== 'locked' || !t || r.claim !== t) bad('시간이 지나 다른 분께 넘어갔어요.'); return r; };
-    const reopen = r => { r.status = 'open'; delete r.lastClaim; delete r.lastSender; delete r.claim; delete r.until; delete r.donor; delete r.cheer; delete r.sentAt; };
+    const reopen = r => { r.status = 'open'; delete r.lastClaim; delete r.lastSender; delete r.claim; delete r.until; delete r.donor; delete r.cheer; delete r.sentAt; delete r.autoAt; };
     const report = (x, ctx) => { const w = (ctx.ip || 'x') + (ctx.dev || ''); if (!x.reports.includes(w)) x.reports.push(w); if (x.reports.length >= REPORTS) x.hidden = true; return {}; };
     const note = (act, id) => { db.log.push({ at: now(), act, id: id || '' }); if (db.log.length > 300) db.log.splice(0, db.log.length - 300); };
     const left = x => x.seats - x.joins.length;
@@ -90,7 +92,7 @@
       const t = now();
       for (const r of db.requests) {
         if (r.status === 'locked' && r.until < t) { const c = r.claim, w = r.sender; reopen(r); r.lastClaim = c; r.lastSender = w; }
-        if (r.status === 'sent' && t - (r.sentAt || r.at) > AUTO) { r.status = 'done'; r.doneAt = t; r.auto = true; delete r.pay; delete r.claim; delete r.sender; }
+        if (r.status === 'sent' && t > autoAt(r)) { r.status = 'done'; r.doneAt = t; r.auto = true; delete r.pay; delete r.claim; delete r.sender; }
         if (r.pay && t - r.at > KEEP) { delete r.pay; if (r.status !== 'sent') r.status = 'closed'; }
       }
       db.rides = db.rides.filter(x => t - x.at < KEEP && t < x.leave + 2 * 3600e3);
@@ -103,7 +105,7 @@
       state: (_, ctx) => ({
         now: now(), taxiMax: cfg.taxiMax, closed: shut(), openAt: cfg.openAt, requireMail: !!cfg.requireMail, googleClientId: cfg.googleClientId || '', notice: db.notice || '',
         requests: db.requests.filter(r => !r.hidden && ['open', 'locked', 'sent'].includes(r.status))
-          .map(({ id, name, from, to, amount, status, until, at, msg, donor, cheer, splitOf, sentAt, mail, owner }) => ({ ...(ctx.mail && mail === ctx.mail ? { owner } : {}), id, name, from, to, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', cheer: status === 'sent' ? (cheer || '') : '', splitOf: splitOf || '', autoAt: status === 'sent' ? (sentAt || at) + AUTO : 0 })),
+          .map(({ id, name, from, to, amount, status, until, at, msg, donor, cheer, splitOf, sentAt, autoAt: auto, mail, owner }) => ({ ...(ctx.mail && mail === ctx.mail ? { owner } : {}), id, name, from, to, amount, status, until, at, msg: msg || '', donor: status === 'sent' ? (donor || '') : '', cheer: status === 'sent' ? (cheer || '') : '', splitOf: splitOf || '', autoAt: status === 'sent' ? autoAt({ autoAt: auto, sentAt, at }) : 0 })),
         // 사이트 맨 아래에 보이는 선배들의 한마디. 학생 이름이나 금액은 넣지 않는다
         // 한마디가 없고 이름만 적은 분도 '마음을 보탰어요'로 보인다
         cheers: db.requests.filter(r => (r.cheer || r.donor) && !r.cheerHidden && (r.status === 'sent' || r.status === 'done')).sort((a, b) => (b.sentAt || b.doneAt || b.at) - (a.sentAt || a.doneAt || a.at)).slice(0, 150).map(r => ({ id: r.id, t: r.cheer || '', by: r.donor || '' })),
@@ -173,7 +175,7 @@
           if (r.by) rest.by = r.by;
           r.amount = part; if (!r.splitOf) r.splitOf = r.id; db.requests.push(rest); split = rest.id;
         }
-        r.donor = donor; r.cheer = cheer; r.sentAt = now(); r.status = 'sent';
+        r.donor = donor; r.cheer = cheer; r.sentAt = now(); r.autoAt = r.sentAt + AUTO; r.status = 'sent';
         return split ? { split } : {};
       },
       'taxi.received': a => {
@@ -243,12 +245,12 @@
       'admin.hide': a => { const r = find(db.requests, a.id); r.hidden = !r.hidden; if (!r.hidden) r.reports = []; note(r.hidden ? '요청 숨김' : '요청 다시 보임', r.id); return {}; },
       // 관리자는 맡지 않고도 이용내역 사진을 볼 수 있다. 본 기록은 관리 기록에 남긴다
       'admin.photo': a => { const r = find(db.requests, a.id); if (!r.pay) bad('사진과 계좌가 이미 지워졌어요.'); note('사진·계좌 확인', r.id); return { id: r.id, bank: r.pay.bank || '', no: r.pay.no || '' }; },
-      // 운영자가 직접 보냈거나, 보낸 사람이 버튼을 깜빡했을 때 운영자가 '보냈어요'로 바꾼다. 이후는 학생 확인이나 30분 자동 완료
+      // 운영자가 직접 보냈거나, 보낸 사람이 버튼을 깜빡했을 때 운영자가 '보냈어요'로 바꾼다. 이후는 학생 확인이나 15분 자동 완료
       'admin.sent': a => {
         const r = find(db.requests, a.id);
         if (r.status !== 'open' && r.status !== 'locked') bad('보내기 전이나 송금 중인 요청만 바꿀 수 있어요.');
         delete r.claim; delete r.until; delete r.lastClaim; delete r.lastSender; delete r.sender;
-        r.donor = r.donor || ''; r.sentAt = now(); r.status = 'sent'; r.byAdmin = true;
+        r.donor = r.donor || ''; r.sentAt = now(); r.autoAt = r.sentAt + AUTO; r.status = 'sent'; r.byAdmin = true;
         note('운영자가 보냈어요 처리', r.id); return {};
       },
       'admin.hideCheer': a => { const r = find(db.requests, a.id); r.cheerHidden = !r.cheerHidden; note(r.cheerHidden ? '한마디 숨김' : '한마디 다시 보임', r.id); return {}; },
