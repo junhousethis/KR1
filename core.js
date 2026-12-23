@@ -69,8 +69,8 @@
     const db = { requests: [], rides: [], strikes: {}, log: [], verified: {}, notice: '', closed: false, ...saved };
     // 잘못 걸린 전체 마감을 한 번만 푼다. 이후에는 관리자 '마감하기'가 그대로 유지된다
     if (db.closedOnce !== 'reopened') { db.closed = false; db.closedOnce = 'reopened'; }
-    // 보내기 멈춤: 이 기능이 처음 올라갈 때 운영 중인 사이트는 멈춘 채로 시작한다. 이후에는 관리자 버튼이 정한다
-    if (db.paused === undefined) db.paused = db.requests.length > 0;
+    // 멈춰 둔 보내기를 한 번만 다시 연다. 이후에는 관리자 '보내기 잠시 멈추기' 버튼이 정한다
+    if (db.pausedOnce !== 'reopened') { db.paused = false; db.pausedOnce = 'reopened'; }
     for (const x of db.rides) x.joins = x.joins || [];
     // 공동 모금: 계좌는 관리자 화면에서만 넣고(코드에 적지 않는다), 공개(on)하기 전에는 아무 데도 안 보인다
     db.fund = { on: false, bank: '', no: '', holder: '', raised: 0, used: 0, gifts: [], ...db.fund };
