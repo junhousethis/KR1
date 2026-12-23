@@ -70,7 +70,6 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
   </figure>
   <p class="note" id="noticeBox" hidden style="background:#fff4d6;margin-top:14px;white-space:pre-line"></p>
   <p class="note closed" id="soonNote" hidden style="background:#fff4d6"><b>12월 23일 0시부터 열려요.</b> 지금은 둘러보기만 할 수 있어요.</p>
-  <p class="note closed" id="closedNote" hidden><b>마감했어요.</b> 새 요청과 카풀 글은 받지 않아요. 이미 맡은 송금은 끝까지 보내고 ‘보냈어요’를 눌러 주세요. 받은 분은 ‘받았어요’를 눌러 주세요.</p>
   <nav class="tabs" id="tabs"><button type="button" id="tabTaxi">택시비 후원</button><button type="button" id="tabFund" hidden>공동 모금</button><button type="button" id="tabRide">같이 타기</button></nav>
 
   <section id="ride" hidden>
@@ -263,7 +262,7 @@ function draw(){
     else if(r.status==='open')li.append(el('div',{},btn('신고',()=>act(()=>call('taxi.report',{id:r.id}),'신고했어요.'),'t'),btn('보내기',()=>act(async()=>{claims[r.id]=await call('taxi.claim',{id:r.id});sendTaxi(r)}))));
     else li.append(r.status==='sent'&&S.requireMail&&!auth?el('div',{style:'display:grid;justify-items:end;text-align:right'},waitTxt(r),btn('내 요청이면 로그인',()=>{$('ask').open=true;$('authBox').scrollIntoView({behavior:'smooth',block:'center'});say('요청할 때 쓴 학교 계정으로 로그인하면 ‘받았어요’가 보여요.')},'t')):r.status==='locked'?el('span',{className:'m'},'송금 중'):waitTxt(r));
     return li}):[el('li',{},'지금 올라온 요청이 없어요.')]));
-  const needAuth=S.requireMail&&!auth;$('noticeBox').replaceChildren(...fmt(S.notice||''));$('noticeBox').hidden=!S.notice;if(needAuth)setupGoogle();$('verifyNote').textContent=S.requireMail?'요청한 학생은 학교 계정으로 인증했어요.':'요청한 사람이 재학생인지는 확인하지 못해요.';$('authBox').hidden=!needAuth;$('authOk').hidden=!(S.requireMail&&auth);const soon=S.openAt>S.now;$('tBtn').disabled=$('rBtn').disabled=S.closed||soon;$('closedNote').hidden=!S.closed||soon;$('soonNote').hidden=!soon;
+  const needAuth=S.requireMail&&!auth;$('noticeBox').replaceChildren(...fmt(S.notice||''));$('noticeBox').hidden=!S.notice;if(needAuth)setupGoogle();$('verifyNote').textContent=S.requireMail?'요청한 학생은 학교 계정으로 인증했어요.':'요청한 사람이 재학생인지는 확인하지 못해요.';$('authBox').hidden=!needAuth;$('authOk').hidden=!(S.requireMail&&auth);const soon=S.openAt>S.now;$('tBtn').disabled=$('rBtn').disabled=S.closed||soon;$('soonNote').hidden=!soon;
   drawRides();
 }
 // 같이 타기: 시간별(30분 단위) 또는 지역별로 묶어 보기
