@@ -16,7 +16,7 @@
   // 완료 시각은 '보냈어요' 때 r.autoAt에 적어 둔다. autoAt이 없는 건 30분으로 안내받은 예전 요청이다
   const AUTO = 15 * 60e3, OLD_AUTO = 30 * 60e3;
   const autoAt = r => r.autoAt || (r.sentAt || r.at) + OLD_AUTO;
-  const PER_PERSON = 2, PERSON_MAX = 150000;   // 학교 계정 하나당 건수와 합계(원)
+  const PER_PERSON = 4, PERSON_MAX = 150000;   // 학교 계정 하나당 건수와 합계(원)
   const LOCK = 7 * 60e3, KEEP = 48 * 3600e3;
   const PAY_HOSTS = ['qr.kakaopay.com', 'toss.me'];
   const BANKS = ['카카오뱅크', '토스뱅크', '국민', '신한', '우리', '하나', '농협', '기업', 'SC제일', '새마을', '우체국', '케이뱅크'];
@@ -141,7 +141,7 @@
         if (a.photo !== true) bad('택시·기차·버스 이용내역 사진을 올려 주세요.');
         if (cfg.requireMail) {
           if (!ctx.mail) bad('학교 메일 인증을 먼저 해 주세요.');
-          // 한 사람당 2건까지 (예: 기차 + 역에서 학교까지 택시). 나눠 올라간 건 1건으로 센다
+          // 한 사람당 4건까지 (예: 기차 + 역에서 학교까지 택시). 나눠 올라간 건 1건으로 센다
           const own = db.requests.filter(x => x.mail === ctx.mail && x.status !== 'closed');
           if (new Set(own.map(x => x.splitOf || x.id)).size >= PER_PERSON) bad('학교 계정 하나당 요청은 ' + PER_PERSON + '건까지 할 수 있어요.');
           const room = PERSON_MAX - own.reduce((n, x) => n + x.amount, 0);
