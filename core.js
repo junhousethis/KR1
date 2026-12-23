@@ -16,7 +16,7 @@
   // 완료 시각은 '보냈어요' 때 r.autoAt에 적어 둔다. autoAt이 없는 건 30분으로 안내받은 예전 요청이다
   const AUTO = 15 * 60e3, OLD_AUTO = 30 * 60e3;
   const autoAt = r => r.autoAt || (r.sentAt || r.at) + OLD_AUTO;
-  const PER_PERSON = 4, PERSON_MAX = 150000;   // 학교 계정 하나당 건수와 합계(원)
+  const PER_PERSON = 4, PERSON_MAX = 200000;   // 학교 계정 하나당 건수와 합계(원)
   const LOCK = 7 * 60e3, KEEP = 48 * 3600e3;
   const PAY_HOSTS = ['qr.kakaopay.com', 'toss.me'];
   const BANKS = ['카카오뱅크', '토스뱅크', '국민', '신한', '우리', '하나', '농협', '기업', 'SC제일', '새마을', '우체국', '케이뱅크'];

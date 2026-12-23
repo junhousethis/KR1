@@ -77,7 +77,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
     <details id="askRide"><summary>같이 탈 사람 구하기</summary>
       <form id="fRide">
         <label>출발 방면<input id="rFrom" maxlength="20" required placeholder="예: 강남역" autocomplete="off"></label>
-        <div class="two"><label>출발 시각 (오후)<input id="rTime" inputmode="numeric" maxlength="5" required placeholder=":" autocomplete="off"></label><label>빈자리<select id="rSeats"><option>1</option><option>2</option><option selected>3</option></select></label></div>
+        <div class="two"><label>출발 시각<input id="rTime" inputmode="numeric" maxlength="5" required placeholder="예: 1230" autocomplete="off"></label><label>빈자리<select id="rSeats"><option>1</option><option>2</option><option selected>3</option></select></label></div>
         <label>카카오톡 오픈채팅 링크<input id="rChat" maxlength="200" inputmode="url" required placeholder="https://open.kakao.com/o/..." autocomplete="off"><span class="m" style="font-weight:400">카카오톡에서 오픈채팅방을 직접 하나 만들고 링크를 붙여 넣어 주세요. 채팅 탭 오른쪽 위 말풍선 → 오픈채팅 → 만들기 후, 방 메뉴의 공유에서 링크를 복사하면 돼요.</span></label>
         <button id="rBtn">올리기</button>
         <p class="m">출발 2시간 뒤에 자동으로 내려가요. 지금 쓰는 브라우저에서만 지울 수 있어요.</p>
@@ -108,7 +108,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
           <div id="mArea" style="display:grid;gap:10px">
           <div class="two" style="grid-template-columns:1fr auto"><label>학교 메일<input id="aMail" type="email" inputmode="email" placeholder="학번@g.skku.edu" autocomplete="email"></label><button type="button" id="aSend" style="align-self:end">인증번호 받기</button></div>
           <div class="two" id="aCodeRow" hidden style="grid-template-columns:1fr auto"><label>인증번호 6자리<input id="aCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><button type="button" id="aOk" style="align-self:end">확인</button></div>
-          <span class="m">@g.skku.edu, @skku.edu 메일만 돼요. 메일이 안 오면 스팸함도 확인해 주세요. 메일 하나당 요청은 4건, 합계 15만 원까지예요.</span>
+          <span class="m">@g.skku.edu, @skku.edu 메일만 돼요. 메일이 안 오면 스팸함도 확인해 주세요. 메일 하나당 요청은 4건, 합계 20만 원까지예요.</span>
           </div>
         </div>
         <p class="m" id="authOk" hidden style="color:var(--g);font-weight:600">학교 메일 인증 완료</p>
@@ -120,7 +120,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
         <label>선배님께 한마디 (선택)<input id="tMsg" maxlength="60" placeholder="예: 덕분에 올 수 있었습니다. 끝까지 자리 지키겠습니다!" autocomplete="off"></label>
         <div class="two" id="acctIn"><label>은행<select id="tBank"></select></label><label>계좌번호<input id="tNo" inputmode="numeric" autocomplete="off"></label></div>
         <button id="tBtn">요청 올리기</button>
-        <p class="m">한 사람당 4건, 합계 15만 원까지 올릴 수 있어요. 기차와 택시처럼 따로 탔다면 영수증마다 한 건씩 올려 주세요. 한 건에 10만 원까지 되고, 4만 원 이상은 두 건, 8만 원 이상은 세 건으로 나눠 올라가요. 선배 여러 분이 나눠 보내 주시는 거라 신청은 1건으로 세요. 집에 가는 길 교통비도 받을 수 있어요. 택시는 내린 뒤에 올려 주세요. 같이 탔다면 내 몫만 청구해 주세요. 계좌는 ‘보내기’를 누른 사람에게만 보이고, 돈을 받으면 지워져요. 다른 기기에서는 같은 학교 계정으로 로그인하면 관리할 수 있어요.</p>
+        <p class="m">한 사람당 4건, 합계 20만 원까지 올릴 수 있어요. 기차와 택시처럼 따로 탔다면 영수증마다 한 건씩 올려 주세요. 한 건에 10만 원까지 되고, 4만 원 이상은 두 건, 8만 원 이상은 세 건으로 나눠 올라가요. 선배 여러 분이 나눠 보내 주시는 거라 신청은 1건으로 세요. 집에 가는 길 교통비도 받을 수 있어요. 택시는 내린 뒤에 올려 주세요. 같이 탔다면 내 몫만 청구해 주세요. 계좌는 ‘보내기’를 누른 사람에게만 보이고, 돈을 받으면 지워져요. 다른 기기에서는 같은 학교 계정으로 로그인하면 관리할 수 있어요.</p>
       </form></details>
     <p id="waiting" style="margin-top:16px;font-size:17px;font-weight:700"></p>
     <p class="m" id="taxiSum"></p>
@@ -333,13 +333,12 @@ $('fTaxi').onsubmit=e=>{e.preventDefault();const f=e.target,p={bank:$('tBank').v
   if(!photo)return say('이용내역 사진을 올려 주세요.');
   act(async()=>{const r=await call('taxi.add',{name:$('tName').value,from:$('tFrom').value,home:tHome,msg:$('tMsg').value,amount:num($('tAmt').value),photo,...p});mine[r.id]=r.owner;f.reset();setDir(false);photo='';$('tPrev').hidden=true;$('ask').open=false},'요청을 올렸어요.')};
 
-// 520 → 오후 5:20. 전부 오후로 보고, 12는 낮 12시
-const pm=v=>{const d=String(v).replace(/\D/g,'');if(!d||d.length>4)return null;const h=+(d.length<=2?d:d.slice(0,-2)),m=d.length<=2?0:+d.slice(-2);if(h<1||h>12||m>59)return null;return {h:h===12?12:h+12,m}};
+// 1230 → 지금부터 가장 가까운 12:30. 자정이 지난 시각이면 다음 날로 잡는다. 0시와 13~23시는 24시간제 그대로
+const nextAt=(v,now=Date.now())=>{const d=String(v).replace(/\D/g,'');if(!d||d.length>4)return null;const h=+(d.length<=2?d:d.slice(0,-2)),m=d.length<=2?0:+d.slice(-2);if(h>23||m>59)return null;const hs=h>=1&&h<=12?[h%12,h%12+12]:[h],c=[];for(const day of [0,1])for(const x of hs){const t=new Date(now);t.setDate(t.getDate()+day);t.setHours(x,m,0,0);if(t.getTime()>=now-600e3)c.push(t.getTime())}return Math.min(...c)};
 // 숫자를 치면 끝 두 자리 앞에 :를 넣는다 (520 → 5:20)
 $('rTime').oninput=e=>{const d=e.target.value.replace(/\D/g,'').slice(0,4);e.target.value=d.length>2?d.slice(0,-2)+':'+d.slice(-2):d};
-$('fRide').onsubmit=e=>{e.preventDefault();const f=e.target,t=pm($('rTime').value);if(!t)return say('출발 시각은 520처럼 숫자로 써 주세요.');
-  const d=new Date();d.setHours(t.h,t.m,0,0);if(d<Date.now()-600e3)return say('이미 지난 시간이에요. 출발 시각을 다시 확인해 주세요.');
-  act(async()=>{const x=await call('ride.add',{from:$('rFrom').value,leave:d.getTime(),seats:+$('rSeats').value,chat:$('rChat').value.trim()});myRides[x.id]=x.owner;f.reset();$('askRide').open=false},'올렸어요.')};
+$('fRide').onsubmit=e=>{e.preventDefault();const f=e.target,t=nextAt($('rTime').value);if(!t)return say('출발 시각은 1230처럼 숫자로 써 주세요.');
+  act(async()=>{const x=await call('ride.add',{from:$('rFrom').value,leave:t,seats:+$('rSeats').value,chat:$('rChat').value.trim()});myRides[x.id]=x.owner;f.reset();$('askRide').open=false},new Date(t).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})+' 출발로 올렸어요.')};
 async function admin(){const a=await call('admin.list');if(!adminShown){adminShown=true;chSig='';if(S)drawCheers()}$('admBody').hidden=false;$('fKey').hidden=true;if(!nDirty&&document.activeElement!==$('nText'))$('nText').value=a.notice||'';$('aClose').textContent=a.closed?'마감 풀기':'마감하기';
   try{sessionStorage.setItem('skku-admin',key)}catch{}
   const go=(n,id,m)=>()=>act(async()=>{await call(n,{id});await admin()},m),none=()=>[el('li',{className:'m'},'없음')];
