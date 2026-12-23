@@ -21,8 +21,8 @@
   const PAY_HOSTS = ['qr.kakaopay.com', 'toss.me'];
   const BANKS = ['카카오뱅크', '토스뱅크', '국민', '신한', '우리', '하나', '농협', '기업', 'SC제일', '새마을', '우체국', '케이뱅크'];
   const GIFT_AUTO = 100000;   // 공동 모금: 이 금액까지는 '보냈어요'만으로 더하고, 넘으면 관리자가 확인한다
-  // 이 시간 동안은 새 보내기를 자동으로 멈춘다 (한국 시간 12월 24일 오전 3시~9시, 한 번만). 요청은 계속 받는다
-  const PAUSE_FROM = Date.parse('2026-12-24T03:00:00+09:00'), PAUSE_TO = Date.parse('2026-12-24T09:00:00+09:00');
+  // 새 보내기를 자동으로 멈출 시간(ms). 같은 값이면 안 멈춘다
+  const PAUSE_FROM = 0, PAUSE_TO = 0;
   const PLACES = ['인사캠'];
   const REPORTS = 5;   // 서로 다른 브라우저 신고가 이만큼 쌓이면 숨김
 
