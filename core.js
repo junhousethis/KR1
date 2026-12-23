@@ -28,7 +28,7 @@
     taxiMax: 100000,    // 택시비 요청 1건 상한(원)
     totalCap: 9500000,  // 공동 모금에 모인 돈이 여기 닿으면 공동 모금만 중단 (학생에게 바로 간 돈은 안 센다)
     fundClosed: true,   // 공동 모금 수동 마감. 금액은 계속 보이고 계좌와 보태기만 막는다
-    fundOpen: true,     // 공동 모금 창구를 사이트에 보일지. false면 탭과 계좌를 숨기고 받지 않는다 (관리자 기록은 그대로)
+    fundOpen: false,     // 공동 모금 창구를 사이트에 보일지. false면 탭과 계좌를 숨기고 받지 않는다 (관리자 기록은 그대로)
     openAt: 0,          // 이 시각(ms) 전에는 글을 못 올림. server.js가 OPEN_AT으로 넣는다
     requireMail: false, // 택시비 요청에 학교 계정 인증 필요 여부. server.js가 켠다
     googleClientId: ''  // 구글 로그인용 클라이언트 ID (공개값)
@@ -65,8 +65,8 @@
   function create(options, saved, tools) {
     const cfg = { ...DEFAULTS, ...options };
     const db = { requests: [], rides: [], strikes: {}, log: [], verified: {}, notice: '', closed: false, ...saved };
-    // 12월 23일 밤 전체 마감. 한 번만 적용해서 관리자 '마감 풀기'는 그대로 쓸 수 있다
-    if (!db.closedOnce) { db.closed = true; db.closedOnce = true; }
+    // 잘못 걸린 전체 마감을 한 번만 푼다. 이후에는 관리자 '마감하기'가 그대로 유지된다
+    if (db.closedOnce !== 'reopened') { db.closed = false; db.closedOnce = 'reopened'; }
     for (const x of db.rides) x.joins = x.joins || [];
     // 공동 모금: 계좌는 관리자 화면에서만 넣고(코드에 적지 않는다), 공개(on)하기 전에는 아무 데도 안 보인다
     db.fund = { on: false, bank: '', no: '', holder: '', raised: 0, used: 0, gifts: [], ...db.fund };
