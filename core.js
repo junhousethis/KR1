@@ -26,8 +26,8 @@
 
   const DEFAULTS = {
     taxiMax: 100000,    // 택시비 요청 1건 상한(원)
-    totalCap: 9500000,  // 직접 송금과 모금을 합쳐 여기 닿으면 공동 모금만 중단
-    fundOpen: false,    // 공동 모금 창구를 사이트에 보일지. false면 탭과 계좌를 숨기고 받지 않는다 (관리자 기록은 그대로)
+    totalCap: 9500000,  // 공동 모금에 모인 돈이 여기 닿으면 공동 모금만 중단 (학생에게 바로 간 돈은 안 센다)
+    fundOpen: true,     // 공동 모금 창구를 사이트에 보일지. false면 탭과 계좌를 숨기고 받지 않는다 (관리자 기록은 그대로)
     openAt: 0,          // 이 시각(ms) 전에는 글을 못 올림. server.js가 OPEN_AT으로 넣는다
     requireMail: false, // 택시비 요청에 학교 계정 인증 필요 여부. server.js가 켠다
     googleClientId: ''  // 구글 로그인용 클라이언트 ID (공개값)
@@ -86,7 +86,7 @@
     const doneCount = () => new Set(done().map(r => r.splitOf || r.id)).size;
     // counted: 모인 금액에 더한 것만 표시한다. 이 표시가 있어야 지울 때 다시 뺀다
     const addGift = g => { g.ok = true; g.counted = true; db.fund.raised += g.amount; };
-    const fundFull = () => total() + db.fund.raised >= cfg.totalCap;   // 바로 보낸 돈과 모금을 합쳐 상한에 닿으면 모금을 멈춘다
+    const fundFull = () => db.fund.raised >= cfg.totalCap;   // 모금액만 센다
     const shut = () => db.closed;   // 상한은 공동 모금만 멈춘다. 학생 요청은 관리자가 마감할 때만 막는다
     const owned = (list, id, t) => { const r = find(list, id); if (!t || r.owner !== t) bad('올린 브라우저에서만 할 수 있어요.'); return r; };
     const claimed = (id, t) => { const r = find(db.requests, id); if (r.status !== 'locked' || !t || r.claim !== t) bad('시간이 지나 다른 분께 넘어갔어요.'); return r; };
