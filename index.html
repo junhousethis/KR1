@@ -99,14 +99,14 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
           </div>
         </div>
         <p class="m" id="authOk" hidden style="color:var(--g);font-weight:600">학교 메일 인증 완료</p>
-        <div class="two"><label>닉네임<input id="tName" maxlength="10" required autocomplete="off"></label><label>금액<input id="tAmt" inputmode="numeric" required placeholder="최대 50,000" autocomplete="off"></label></div>
+        <div class="two"><label>닉네임<input id="tName" maxlength="10" required autocomplete="off"></label><label>금액<input id="tAmt" inputmode="numeric" required placeholder="최대 100,000" autocomplete="off"></label></div>
         <label>출발 (동네만)<input id="tFrom" maxlength="20" required placeholder="예: 노원, 대전역" autocomplete="off"></label>
         <label>인사캠까지 온 이용내역 사진<input id="tPhoto" type="file" accept="image/*" required><span class="m" style="font-weight:400">택시는 카카오T 이용내역이나 영수증, 기차·버스는 승차권이나 결제 내역 캡처. 요금이 보여야 하고, 집 주소는 가려 주세요. 보내기를 누른 사람에게만 보여요.</span></label>
         <img id="tPrev" alt="올린 사진 미리보기" hidden style="max-height:160px;border-radius:10px;justify-self:start">
         <label>선배님께 한마디 (선택)<input id="tMsg" maxlength="60" placeholder="예: 덕분에 올 수 있었습니다. 끝까지 자리 지키겠습니다!" autocomplete="off"></label>
         <div class="two" id="acctIn"><label>은행<select id="tBank"></select></label><label>계좌번호<input id="tNo" inputmode="numeric" autocomplete="off"></label></div>
         <button id="tBtn">요청 올리기</button>
-        <p class="m">한 사람당 2건까지 올릴 수 있어요. 기차와 택시처럼 따로 탔다면 영수증마다 한 건씩 올려 주세요. 4만 원 이상은 선배 두 분이 나눠 보낼 수 있게 반씩 두 건으로 올라가요. 인사캠에 도착한 뒤 올려 주세요. 같이 탔다면 내 몫만 청구해 주세요. 계좌는 ‘보내기’를 누른 사람에게만 보이고, 돈을 받으면 지워져요. 지금 쓰는 브라우저에서만 관리할 수 있어요.</p>
+        <p class="m">한 사람당 2건까지 올릴 수 있어요. 기차와 택시처럼 따로 탔다면 영수증마다 한 건씩 올려 주세요. 한 건에 10만 원까지 되고, 4만 원 이상은 두 건, 8만 원 이상은 세 건으로 나눠 올라가요. 선배 여러 분이 나눠 보내 주시는 거라 신청은 1건으로 세요. 인사캠에 도착한 뒤 올려 주세요. 같이 탔다면 내 몫만 청구해 주세요. 계좌는 ‘보내기’를 누른 사람에게만 보이고, 돈을 받으면 지워져요. 지금 쓰는 브라우저에서만 관리할 수 있어요.</p>
       </form></details>
     <p id="waiting" style="margin-top:16px;font-size:17px;font-weight:700"></p>
     <p class="m" id="taxiSum"></p>
@@ -193,7 +193,7 @@ function openSheet(amount,sub,pay,extra,done,cancel,top){
 }
 function sendTaxi(r){const c=claims[r.id],img=el('img',{alt:'학생이 올린 이용내역 사진'}),dn=el('input',{maxLength:12,placeholder:'예: 07학번 선배 (비우면 익명의 선배)',autocomplete:'off'}),dl=el('label',{},'보낸 분 이름 (선택)',dn),cn=el('input',{maxLength:60,placeholder:'예: 끝까지 응원할게요. 조심히 와요!',autocomplete:'off'}),cl=el('label',{},'후배에게 한마디 남기기 (선택)',cn);img.style.cssText='width:100%;max-height:42vh;object-fit:contain;border-radius:12px;background:#f4f6f5;margin-top:14px';
   call('taxi.photo',{id:r.id,claim:c.claim}).then(o=>{if(o.src)img.src=o.src;else img.replaceWith(el('p',{className:'m'},'사진을 불러오지 못했어요.'))}).catch(e=>img.replaceWith(el('p',{className:'m'},e.message)));
-  const canHalf=r.amount>=SangsoCore.SPLIT_MIN,hv=SangsoCore.half(r.amount);let amt=r.amount;
+  const canHalf=!r.splitOf&&r.amount>=SangsoCore.SPLIT_MIN,hv=SangsoCore.half(r.amount);let amt=r.amount;
   const seg=el('div',{className:'seg'}),pick=v=>{amt=v;show()};
   const show=()=>{seg.replaceChildren(...(canHalf?[el('button',{type:'button',on:()=>pick(r.amount),'aria-pressed':String(amt===r.amount)},`전부 ${won(r.amount)}`),el('button',{type:'button',on:()=>pick(hv),'aria-pressed':String(amt===hv)},`절반 ${won(hv)}`)]:[]));
     openSheet(amt,`${r.name}, ${r.from}에서 인사캠까지. 사진 요금이 맞는지 보고 보내 주세요.${amt!==r.amount?` 절반만 보내면 남은 ${won(r.amount-amt)}은 다른 분이 이어서 보낼 수 있게 다시 올라가요.`:''}`,c.pay,el('div',{className:'stack'},cl,dl,img),
@@ -217,7 +217,7 @@ function draw(){
   {let ch=false;for(const r of S.requests)if(r.owner&&mine[r.id]!==r.owner){mine[r.id]=r.owner;ch=true}else if(r.splitOf&&mine[r.splitOf]&&!mine[r.id]){mine[r.id]=mine[r.splitOf];ch=true}if(ch)remember()}
   const rank=r=>claims[r.id]?0:mine[r.id]?1:r.status==='open'?2:3;
   const rows=[...S.requests].sort((a,b)=>rank(a)-rank(b)||a.at-b.at);
-  $('reqs').replaceChildren(...(rows.length?rows.map(r=>{const own=mine[r.id],c=claims[r.id],li=el('li',{},el('div',{},el('strong',{},won(r.amount)),el('div',{className:'m'},`${r.name}${own?' (나)':''}, ${r.from}에서${r.splitOf?' · 반으로 나눔':''}`),r.msg?el('div',{className:'msg'},`“${r.msg}”`):'',r.status==='sent'?el('div',{className:'m',style:'color:var(--g);font-weight:600'},`${r.donor||'익명의 선배'}님이 보냈어요`):'',r.cheer?el('div',{className:'msg',style:'color:var(--g)'},`“${r.cheer}”`):''));
+  $('reqs').replaceChildren(...(rows.length?rows.map(r=>{const own=mine[r.id],c=claims[r.id],li=el('li',{},el('div',{},el('strong',{},won(r.amount)),el('div',{className:'m'},`${r.name}${own?' (나)':''}, ${r.from}에서${r.splitOf?' · 나눠 올린 요청':''}`),r.msg?el('div',{className:'msg'},`“${r.msg}”`):'',r.status==='sent'?el('div',{className:'m',style:'color:var(--g);font-weight:600'},`${r.donor||'익명의 선배'}님이 보냈어요`):'',r.cheer?el('div',{className:'msg',style:'color:var(--g)'},`“${r.cheer}”`):''));
     if(own){
       if(r.status==='sent')li.append(el('p',{className:'m',style:'grid-column:1/-1;margin-top:6px'},`돈이 들어왔으면 ‘받았어요’를 눌러 주세요. 안 들어왔다면 ${new Date(r.autoAt).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})}까지 ‘안 들어왔어요’를 눌러 주세요. 그때까지 아무것도 안 누르면 받은 걸로 처리돼요.`),el('div',{className:'x'},btn('받았어요',()=>act(async()=>{await call('taxi.received',{id:r.id,owner:own});delete mine[r.id]},'계좌 정보를 지웠어요.')),btn('안 들어왔어요',()=>act(()=>call('taxi.missing',{id:r.id,owner:own}),'다시 올렸어요. 보낸 척한 사람은 2번이면 막혀요.'),'w')));
       else li.append(r.status==='locked'?el('span',{className:'m'},'송금 중'):btn('지우기',()=>act(async()=>{await call('taxi.cancel',{id:r.id,owner:own});delete mine[r.id]},'지웠어요.'),'w'));

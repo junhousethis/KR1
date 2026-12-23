@@ -3,8 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = make();
   else root.SangsoCore = make();
 })(typeof self !== 'undefined' ? self : this, function () {
-  // 4만 원 이상 요청은 절반(100원 단위 내림)만 보낼 수 있다. 남은 금액은 새 요청으로 다시 올라간다
-  const SPLIT_MIN = 40000, half = n => Math.floor(n / 200) * 100;
+  // 4만 원 이상 요청은 올릴 때 2건, 8만 원 이상은 3건으로 나눈다. 한 명이 보내는 돈이 4만 원을 넘지 않는다
+  const SPLIT_MIN = 40000, SPLIT3_MIN = 80000, half = n => Math.floor(n / 200) * 100;
+  const pieces = n => {
+    if (n < SPLIT_MIN) return [n];
+    const k = n >= SPLIT3_MIN ? 3 : 2;
+    let each = Math.floor(n / k / 100) * 100;                                 // 100원 단위로 맞추고
+    if (n - each * (k - 1) > SPLIT_MIN) each = Math.floor(n / k);             // 첫 건이 4만 원을 넘으면 1원 단위로
+    return [n - each * (k - 1), ...Array(k - 1).fill(each)];
+  };
   // 보냈어요 뒤 이만큼 '안 들어왔어요'가 없으면 받은 걸로 본다
   const AUTO = 30 * 60e3;
   const PER_PERSON = 2;
@@ -15,7 +22,7 @@
   const REPORTS = 5;   // 서로 다른 브라우저 신고가 이만큼 쌓이면 숨김
 
   const DEFAULTS = {
-    taxiMax: 50000,     // 택시비 요청 1건 상한(원)
+    taxiMax: 100000,    // 택시비 요청 1건 상한(원)
     totalCap: 9500000,  // 확인된 총액이 여기 닿으면 새 요청 중단 (1천만원 등록 기준 아래)
     openAt: 0,          // 이 시각(ms) 전에는 글을 못 올림. server.js가 OPEN_AT으로 넣는다
     requireMail: false, // 택시비 요청에 학교 계정 인증 필요 여부. server.js가 켠다
@@ -119,7 +126,7 @@
         if (a.photo !== true) bad('인사캠까지 온 택시·기차·버스 이용내역 사진을 올려 주세요.');
         if (cfg.requireMail) {
           if (!ctx.mail) bad('학교 메일 인증을 먼저 해 주세요.');
-          // 한 사람당 2건까지 (예: 기차 + 역에서 학교까지 택시). 반으로 나눈 짝은 1건으로 센다
+          // 한 사람당 2건까지 (예: 기차 + 역에서 학교까지 택시). 나눠 올라간 건 1건으로 센다
           if (new Set(db.requests.filter(x => x.mail === ctx.mail && x.status !== 'closed').map(x => x.splitOf || x.id)).size >= PER_PERSON) bad('학교 계정 하나당 요청은 ' + PER_PERSON + '건까지 할 수 있어요.');
           r.mail = ctx.mail;
         }
@@ -128,13 +135,14 @@
         r.by = who(ctx);
         limit(ctx, 'add', 20, 3600e3);
         db.requests.push(r);
-        // 4만 원 이상이면 처음부터 반으로 나눠 두 건으로 올린다. 두 사람이 동시에 보낼 수 있다
-        if (r.amount >= SPLIT_MIN) {
-          const total = r.amount, h = half(total);
-          const rest = { ...r, id: token(6), reports: [], amount: h, pay: { ...r.pay }, splitOf: r.id, total };
-          r.amount = total - h; r.splitOf = r.id; r.total = total;
-          db.requests.push(rest);
-          return { id: r.id, owner: r.owner, split: rest.id };
+        // 4만 원 이상이면 처음부터 두세 건으로 나눠 올린다. 여러 사람이 동시에 보낼 수 있다
+        const [first, ...others] = pieces(r.amount);
+        if (others.length) {
+          const total = r.amount;
+          const rest = others.map(amount => ({ ...r, id: token(6), reports: [], amount, pay: { ...r.pay }, splitOf: r.id, total }));
+          r.amount = first; r.splitOf = r.id; r.total = total;
+          db.requests.push(...rest);
+          return { id: r.id, owner: r.owner, splits: rest.map(x => x.id) };
         }
         return { id: r.id, owner: r.owner };
       },
@@ -156,7 +164,7 @@
         let split = '';
         if (a.part != null && Number(a.part) !== r.amount) {
           const part = Number(a.part);
-          if (r.amount < SPLIT_MIN || part !== half(r.amount)) bad('나눠 보내는 금액이 맞지 않아요. 새로고침해 주세요.');
+          if (r.splitOf || r.amount < SPLIT_MIN || part !== half(r.amount)) bad('나눠 보내는 금액이 맞지 않아요. 새로고침해 주세요.');
           const rest = { id: token(6), owner: r.owner, at: r.at, status: 'open', reports: [], name: r.name, from: r.from, to: r.to, msg: r.msg, amount: r.amount - part, pay: { ...r.pay }, splitOf: r.splitOf || r.id };
           if (r.mail) rest.mail = r.mail;
           if (r.by) rest.by = r.by;
@@ -220,7 +228,7 @@
         closed: db.closed, notice: db.notice || '',
         requests: db.requests.filter(r => r.status !== 'done' && r.status !== 'closed')
           .map(r => ({ id: r.id, name: r.name, from: r.from, amount: r.amount, status: r.status, hidden: !!r.hidden, reports: r.reports.length,
-            // 같은 계좌로 올라온 다른 요청 수(반으로 나눈 짝은 빼고). 한 사람이 여러 번 받는지 보는 용도
+            // 같은 계좌로 올라온 다른 요청 수(나눠 올라간 짝은 빼고). 한 사람이 여러 번 받는지 보는 용도
             sameAcct: r.pay ? db.requests.filter(x => x !== r && x.pay && x.pay.no === r.pay.no && (x.splitOf || x.id) !== (r.splitOf || r.id) && !(r.mail && x.mail === r.mail)).length : 0 })),
         rides: db.rides.map(x => ({ id: x.id, from: x.from, left: left(x), hidden: !!x.hidden, reports: x.reports.length })),
         log: db.log.slice(-40).reverse(),
@@ -271,5 +279,5 @@
       }
     };
   }
-  return { create, DEFAULTS, PAY_HOSTS, BANKS, PLACES, REPORTS, SPLIT_MIN, half };
+  return { create, DEFAULTS, PAY_HOSTS, BANKS, PLACES, REPORTS, SPLIT_MIN, half, pieces };
 });
