@@ -60,6 +60,8 @@
     if (!/^\d{8,16}$/.test(no)) bad('계좌번호를 다시 확인해 주세요.');
     return { bank: a.bank, no };
   };
+  // 예금주: 서버에는 가운데를 가린 이름만 남긴다 (조준호 → 조*호). 맡은 선배가 받는 사람을 맞춰 보는 용도
+  const maskName = v => { const c = [...opt(v, 20, '예금주 이름').replace(/\s+/g, ' ')]; return c.length < 2 ? c.join('') : c.length === 2 ? c[0] + '*' : c[0] + '*'.repeat(Math.min(c.length - 2, 4)) + c[c.length - 1]; };
   const place = () => PLACES[0];
 
   function create(options, saved, tools) {
@@ -136,7 +138,7 @@
           ...(a.home === true ? { home: true, from: place(), to: text(a.from, 20, '도착지') } : { from: text(a.from, 20, '출발지'), to: place() }),
           amount: int(a.amount, 1000, cfg.taxiMax, '금액은 1,000원부터 ' + cfg.taxiMax.toLocaleString('ko-KR') + '원까지 됩니다.'),
           msg: opt(a.msg, 60, '한마디'),
-          pay: payInfo(a)
+          pay: { ...payInfo(a), ...(maskName(a.holder) ? { holder: maskName(a.holder) } : {}) }
         };
         if (a.photo !== true) bad('택시·기차·버스 이용내역 사진을 올려 주세요.');
         if (cfg.requireMail) {

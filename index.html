@@ -119,6 +119,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
         <img id="tPrev" alt="올린 사진 미리보기" hidden style="max-height:160px;border-radius:10px;justify-self:start">
         <label>선배님께 한마디 (선택)<input id="tMsg" maxlength="60" placeholder="예: 덕분에 올 수 있었습니다. 끝까지 자리 지키겠습니다!" autocomplete="off"></label>
         <div class="two" id="acctIn"><label>은행<select id="tBank"></select></label><label>계좌번호<input id="tNo" inputmode="numeric" autocomplete="off"></label></div>
+        <label>예금주 이름<input id="tHolder" maxlength="20" minlength="2" required placeholder="통장에 적힌 이름" autocomplete="off"><span class="m" style="font-weight:400">보내기를 누른 선배 한 분에게만 ‘홍*동’처럼 가려서 보여요.</span></label>
         <button id="tBtn">요청 올리기</button>
         <p class="m">한 사람당 4건까지 올릴 수 있어요. 기차와 택시처럼 따로 탔다면 영수증마다 한 건씩 올려 주세요. 한 건에 10만 원까지 되고, 4만 원 이상은 두 건, 8만 원 이상은 세 건으로 나눠 올라가요. 선배 여러 분이 나눠 보내 주시는 거라 신청은 1건으로 세요. 집에 가는 길 교통비도 받을 수 있어요. 택시는 내린 뒤에 올려 주세요. 같이 탔다면 내 몫만 청구해 주세요. 계좌는 ‘보내기’를 누른 사람에게만 보이고, 돈을 받으면 지워져요. 다른 기기에서는 같은 학교 계정으로 로그인하면 관리할 수 있어요.</p>
       </form></details>
@@ -206,7 +207,7 @@ function openSheet(amount,sub,pay,extra,done,cancel,top){
   let link='';try{const u=new URL(pay.link);if(u.protocol==='https:'&&SangsoCore.PAY_HOSTS.includes(u.hostname))link=u.href}catch{}
   if(pay.no)ways.append(live?el('a',{className:'b',href:'supertoss://send?'+new URLSearchParams({bank:pay.bank,accountNo:pay.no,amount}).toString().replace(/\+/g,'%20')},'토스로 보내기'):btn('토스로 보내기',()=>say('실제 사이트에서는 토스 앱이 열려요.')));
   if(link)ways.append(el('a',{className:'b',href:link,target:'_blank',rel:'noopener noreferrer'},link.includes('kakaopay')?'카카오페이로 보내기':'송금 링크 열기'));
-  if(pay.no)ways.append(el('div',{className:'acct'},el('span',{},`${pay.bank} `,el('b',{},pay.no),pay.holder?` ${pay.holder}`:''),btn('복사',()=>copy(`${pay.bank} ${pay.no}`),'w')));
+  if(pay.no)ways.append(el('div',{className:'acct'},el('span',{},`${pay.bank} `,el('b',{},pay.no),pay.holder?` · 예금주 ${pay.holder}`:''),btn('복사',()=>copy(`${pay.bank} ${pay.no}`),'w')));
   sheet.replaceChildren(el('h2',{},won(amount)),el('p',{className:'m'},sub),top||'',ways,el('div',{className:'stack'},extra,btn('보냈어요',done,'w'),btn(cancel?'안 보낼래요':'닫기',()=>{sheet.close();cancel?.()},'t')));
   if(!sheet.open)sheet.showModal();
 }
@@ -328,7 +329,7 @@ $('aOk').onclick=()=>act(async()=>{const o=await call('auth.verify',{email:$('aM
 let tHome=false;
 const setDir=h=>{tHome=h;for(const b of $('tDir').children)b.setAttribute('aria-pressed',String((b.dataset.v==='home')===h));$('tFromL').textContent=h?'도착 (동네만)':'출발 (동네만)';$('tPhotoL').textContent=h?'인사캠에서 출발한 이용내역 사진':'인사캠까지 온 이용내역 사진';$('tHomeNote').hidden=!h};
 $('tDir').onclick=e=>{const v=e.target.dataset?.v;if(v)setDir(v==='home')};
-$('fTaxi').onsubmit=e=>{e.preventDefault();const f=e.target,p={bank:$('tBank').value,no:$('tNo').value};
+$('fTaxi').onsubmit=e=>{e.preventDefault();const f=e.target,p={bank:$('tBank').value,no:$('tNo').value,holder:$('tHolder').value};
   if(S.requireMail&&!auth)return say('학교 메일 인증을 먼저 해 주세요.');
   if(!photo)return say('이용내역 사진을 올려 주세요.');
   act(async()=>{const r=await call('taxi.add',{name:$('tName').value,from:$('tFrom').value,home:tHome,msg:$('tMsg').value,amount:num($('tAmt').value),photo,...p});mine[r.id]=r.owner;f.reset();setDir(false);photo='';$('tPrev').hidden=true;$('ask').open=false},'요청을 올렸어요.')};
