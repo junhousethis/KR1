@@ -18,7 +18,8 @@ button,.b{min-height:50px;border:0;border-radius:12px;padding:0 18px;font-weight
 button:disabled{opacity:.4}:focus-visible{outline:3px solid #7fbfa3;outline-offset:2px}
 input,select{width:100%;height:50px;border:1px solid #cfd6d2;border-radius:12px;padding:0 14px;background:#fff;font-size:16px}
 label{display:grid;gap:6px;font-size:14px;font-weight:600}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0 14px}.tabs button{min-height:56px;font-size:17px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0 14px}.tabs button{min-height:56px;font-size:17px}.tabs.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tabs.three button{font-size:16px;padding:0}
+.fund{border:2px solid var(--g);border-radius:16px;padding:20px 16px 16px;display:grid;gap:14px}.fund h2{margin:0;font-size:20px;line-height:1.35}.fund .big{font-size:34px;line-height:1.2;font-weight:700;color:var(--g)}.fund .fb{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#b9dccb}.fund .fb i{background:var(--g)}
 .note{background:var(--tint);border-radius:12px;padding:13px 15px;font-size:15px}
 .demo{background:#fff4d6;border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:16px}
 ul{list-style:none;margin:0;padding:0}
@@ -69,7 +70,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
   <p class="note" id="noticeBox" hidden style="background:#fff4d6;margin-top:14px;white-space:pre-line"></p>
   <p class="note closed" id="soonNote" hidden style="background:#fff4d6"><b>12월 23일 0시부터 열려요.</b> 지금은 둘러보기만 할 수 있어요.</p>
   <p class="note closed" id="closedNote" hidden><b>마감했어요.</b> 새 요청과 카풀 글은 받지 않아요. 이미 맡은 송금은 끝까지 보내고 ‘보냈어요’를 눌러 주세요. 받은 분은 ‘받았어요’를 눌러 주세요.</p>
-  <nav class="tabs"><button type="button" id="tabTaxi">택시비 후원</button><button type="button" id="tabRide">같이 타기</button></nav>
+  <nav class="tabs" id="tabs"><button type="button" id="tabTaxi">택시비 후원</button><button type="button" id="tabFund" hidden>공동 모금</button><button type="button" id="tabRide">같이 타기</button></nav>
 
   <section id="ride" hidden>
     <p class="note">‘참여하기’를 누르면 자리가 잡히고 채팅방 링크가 열려요. 다 차면 자동으로 마감돼요. 정확한 집 주소는 적지 마세요.</p>
@@ -83,6 +84,18 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
       </form></details>
     <div class="seg" id="view" style="margin-top:16px"><button type="button" data-v="time" aria-pressed="true">시간별</button><button type="button" data-v="area" aria-pressed="false">지역별</button></div>
     <div id="rides"><p class="m" style="padding:16px 0">불러오는 중…</p></div>
+  </section>
+
+  <section id="fund" hidden>
+    <div class="fund">
+      <div><h2>귀갓길 교통비 공동 모금</h2><p style="font-size:15px;margin-top:6px">총회가 끝나면 집에 가는 택시비 요청이 한꺼번에 몰릴 수 있어서 미리 모아 둬요. 서버 운영비로도 이용됩니다.</p></div>
+      <div><p class="m">지금까지 모인 금액</p><p class="big" id="fRaised"></p></div>
+      <div class="fb" aria-hidden="true"><i id="fBar"></i></div>
+      <div class="r" style="font-size:14px"><span>쓴 금액 <b id="fUsed"></b></span><span>남은 금액 <b id="fLeft"></b></span></div>
+      <p style="background:#fff4d6;border-radius:10px;padding:11px 13px;font-size:15px"><b>남은 금액은 전부 총학생회에 기부해요.</b></p>
+      <button type="button" id="fGive">공동 모금에 보태기</button>
+      <p class="m" id="fFull" hidden>모금을 마감했어요. 마음 써 주셔서 고맙습니다.</p>
+    </div>
   </section>
 
   <section id="taxi">
@@ -119,11 +132,16 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
     <div class="ch-box" id="chBox"><ul id="cheerList"></ul></div>
   </section>
   <footer>
-    <p class="m">학생들이 만든 페이지로 학교나 총학생회 공식 창구가 아니에요. 택시비는 사이트를 거치지 않고 학생에게 바로 가요. <a href="/privacy" style="color:inherit">개인정보 처리 안내</a></p>
+    <p class="m">학생들이 만든 페이지로 학교나 총학생회 공식 창구가 아니에요. 택시비는 사이트를 거치지 않고 학생에게 바로 가요. <span id="fFoot" hidden>공동 모금은 이 페이지를 만든 학생의 계좌로 모아요. </span><a href="/privacy" style="color:inherit">개인정보 처리 안내</a></p>
     <details id="adm"><summary>관리자</summary>
       <form id="fKey"><label>관리자 열쇠<input id="adminPassword" type="password" autocomplete="off"></label><button>열기</button></form>
       <div id="admBody" hidden>
         <h3>공지</h3><form id="fNotice"><label>사이트 맨 위에 보일 공지 (비우면 내려가요)<span class="m" style="font-weight:400">**굵게** 처럼 별 두 개로 감싸면 굵게, ==형광펜== 처럼 등호 두 개로 감싸면 형광펜이에요.</span><textarea id="nText" maxlength="300" rows="3" style="width:100%;border:1px solid #cfd6d2;border-radius:12px;padding:10px 14px;font:inherit;font-size:16px"></textarea></label><button>공지 저장</button></form>
+        <h3>공동 모금</h3><p class="m" id="aFundState" style="margin-top:6px"></p>
+        <form id="fFund"><div class="two"><label>은행<select id="fdBank"></select></label><label>예금주<input id="fdHolder" maxlength="20" autocomplete="off"></label></div><label>계좌번호<input id="fdNo" inputmode="numeric" autocomplete="off"></label>
+          <div class="two"><label>모인 금액<input id="fdRaised" inputmode="numeric" autocomplete="off"></label><label>쓴 금액<input id="fdUsed" inputmode="numeric" autocomplete="off"></label></div><button>모금 정보 저장</button></form>
+        <button type="button" id="aFundOn" class="w" style="width:100%"></button>
+        <p class="m" style="margin-top:14px">보냈다는 알림이에요. 통장에 들어온 걸 보고 ‘입금 확인’을 누르면 모인 금액에 더해져요.</p><ul id="aGifts"></ul>
         <div class="x"><button type="button" id="aClose" class="w">마감하기</button><button type="button" id="aWipe" class="w">행사 끝, 정보 지우기</button></div>
         <h3>방문자</h3><p id="aVisits" style="margin-top:6px"></p><p class="m">같은 주소(IP)는 한 명으로 세요. 와이파이와 LTE를 오가면 두 명으로 셀 수 있어요. 12월 22일 밤 11시 반쯤부터 셌어요. 관리자 화면을 열어 두면 30초마다 새로 불러와요.</p><h3>송금 기록</h3><p class="m" id="aPaidSum"></p><ul id="aPaid"></ul><h3>택시비 요청</h3><ul id="aReq"></ul><h3>카풀 글</h3><ul id="aRide"></ul></div>
     </details>
@@ -213,7 +231,20 @@ function drawCheers(){const L=S.cheers||[];$('cheers').hidden=!L.length;const k=
 // 후원자가 보낸 뒤 학생 확인을 기다리는 요청: 자동 완료까지 남은 시간을 같이 보여준다
 const waitMin=r=>Math.max(1,Math.ceil((r.autoAt-S.now)/60e3));
 const waitTxt=r=>el('span',{className:'m',style:'text-align:right'},'입금 확인 대기',el('br'),`(${waitMin(r)}분 뒤 자동 완료)`);
+// 공동 모금: 관리자가 공개했을 때만 탭이 보인다
+function drawFund(){const f=S.fund;$('tabFund').hidden=!f;$('tabs').classList.toggle('three',!!f);$('fFoot').hidden=!f;route();if(!f)return;
+  $('fRaised').textContent=won(f.raised);$('fUsed').textContent=won(f.used);$('fLeft').textContent=won(f.raised-f.used);$('fBar').style.width=(f.raised?f.used/f.raised*100:0)+'%';$('fGive').hidden=f.full;$('fFull').hidden=!f.full}
+function giveFund(){const f=S.fund;if(!f||f.full)return;let amt=30000,own=false;
+  const dn=el('input',{maxLength:12,placeholder:'비우면 익명의 선배',autocomplete:'off'}),cn=el('input',{maxLength:60,placeholder:'예: 다들 조심히 들어가요!',autocomplete:'off'}),ci=el('input',{inputMode:'numeric',placeholder:'예: 20,000',autocomplete:'off'}),cl=el('label',{style:'margin-top:12px'},'보낼 금액',ci),seg=el('div',{className:'seg',style:'margin-top:16px'});
+  const paint=()=>{sheet.querySelector('h2').textContent=won(amt);const a=sheet.querySelector('a[href^="supertoss:"]');if(a)a.href=a.href.replace(/amount=\d*/,'amount='+amt)};
+  ci.oninput=()=>{const n=num(ci.value);amt=Number.isInteger(n)&&n>0?n:0;paint()};
+  const show=()=>{seg.replaceChildren(...[[10000,'1만 원'],[30000,'3만 원'],[50000,'5만 원'],[0,'직접']].map(([v,t])=>{const on=v?!own&&amt===v:own;return el('button',{type:'button',style:'min-width:0;flex:1 1 0','aria-pressed':String(on),on:()=>{own=!v;if(v)amt=v;else ci.oninput();show();if(!v)ci.focus()}},t)}));cl.hidden=!own;
+    openSheet(amt,'귀갓길 교통비와 서버 운영비에 쓰고, 남은 금액은 전부 총학생회에 기부해요.',{bank:f.bank,no:f.no,holder:f.holder},el('div',{className:'stack'},el('label',{},'후배에게 한마디 남기기 (선택)',cn),el('label',{},'보낸 분 이름 (선택)',dn)),
+      ()=>{if(amt<1000)return say('보낼 금액을 1,000원 이상으로 적어 주세요.');act(async()=>{await call('fund.sent',{amount:amt,donor:dn.value,note:cn.value});sheet.close()},'고마워요. 입금이 확인되면 모인 금액에 더해져요.')},null,el('div',{},seg,cl))};
+  show()}
+$('fGive').onclick=giveFund;
 function draw(){
+  drawFund();
   drawCheers();
   $('waiting').textContent=`도움을 기다리는 후배 ${S.waiting||0}명`;
   $('taxiSum').textContent=S.taxi.count?`지금까지 ${S.taxi.count}건, ${won(S.taxi.sum)}이 전달됐어요.`:'';
@@ -258,7 +289,7 @@ async function refresh(){S=await call('state');
   for(const id in claims){const r=S.requests.find(x=>x.id===id);if(!r||r.status!=='locked'||S.now>claims[id].until)delete claims[id]}remember();
   const {now,...rest}=S,s=JSON.stringify([rest,mine,claims,myRides,joined,S.requests.map(r=>r.status==='sent'?waitMin(r):0)]);if(s!==sig){sig=s;draw()}}
 
-$('tBank').append(...SangsoCore.BANKS.map(b=>el('option',{},b)));
+for(const i of ['tBank','fdBank'])$(i).append(...SangsoCore.BANKS.map(b=>el('option',{},b)));
 
 let photo='';
 $('tPhoto').onchange=async()=>{photo='';$('tPrev').hidden=true;const f=$('tPhoto').files[0];if(!f)return;
@@ -309,12 +340,19 @@ async function admin(){const a=await call('admin.list');if(!adminShown){adminSho
   const pic=r=>()=>act(async()=>{const o=await call('admin.photo',{id:r.id});const img=el('img',{alt:'학생이 올린 이용내역 사진'});img.style.cssText='width:100%;max-height:70vh;object-fit:contain;border-radius:12px;background:#f4f6f5;margin-top:14px';if(o.src)img.src=o.src;
     sheet.replaceChildren(el('h2',{},won(r.amount)),el('p',{className:'m'},`${r.name}, ${r.from}에서 · ${({open:'보내기 전',locked:'송금 중',sent:'보냈어요 눌림'})[r.status]||r.status}`),o.no?el('div',{className:'acct',style:'margin-top:14px'},el('span',{},`${o.bank} `,el('b',{},o.no)),btn('복사',()=>copy(`${o.bank} ${o.no}`),'w')):'',o.src?img:el('p',{className:'m'},'사진이 없어요.'),el('div',{className:'stack'},btn('닫기',()=>sheet.close(),'w')));if(!sheet.open)sheet.showModal()});
   $('aReq').replaceChildren(...(a.requests.length?a.requests.map(r=>{const li=row(`${r.name}, ${r.from}, ${won(r.amount)}, ${({open:'보내기 전',locked:'송금 중',sent:'보냈어요 눌림'})[r.status]||r.status}, 신고 ${r.reports}${r.sameAcct?`, ⚠ 같은 계좌 ${r.sameAcct}건 더`:''}${r.hidden?', 숨김':''}`,r.id,r.hidden,'admin.hide','admin.delete');li.querySelector('.x').prepend(btn('사진·계좌',pic(r)));if(r.status==='open'||r.status==='locked')li.querySelector('.x').append(btn('보냈어요 처리',()=>{if(confirm(`${r.status==='locked'?'지금 다른 분이 송금 중이에요. 두 번 보내지 않게 확인해 주세요.\n\n':''}${r.name}, ${won(r.amount)} 요청을 '보냈어요'로 바꿀까요? 학생이 받았어요를 누르거나 30분 뒤 자동 완료돼요.`))go('admin.sent',r.id,'보냈어요로 바꿨어요.')()},'w'));return li}):none()));
+  {const f=a.fund,W=f.gifts.filter(g=>!g.ok).length;$('aFundState').textContent=`지금 ${f.on?'사이트에 공개 중':'숨김 상태'} · 모인 금액 ${won(f.raised)} · 확인 기다리는 알림 ${W}건`;$('aFundOn').textContent=f.on?'공동 모금 내리기':'사이트에 공개하기';
+    if(!fdDirty){fdWas={raised:f.raised,used:f.used};if(f.bank)$('fdBank').value=f.bank;$('fdNo').value=f.no;$('fdHolder').value=f.holder;$('fdRaised').value=f.raised;$('fdUsed').value=f.used}
+    $('aGifts').replaceChildren(...(f.gifts.length?f.gifts.map(g=>el('li',{},el('div',{},el('strong',{},won(g.amount)),el('div',{className:'m'},`${g.donor||'익명의 선배'}, ${new Date(g.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})}${g.ok?' · 입금 확인됨':''}`),g.cheer?el('div',{className:'msg'},`“${g.cheer}”`):''),g.ok?'':el('div',{className:'x'},btn('입금 확인',go('admin.giftOk',g.id,'모인 금액에 더했어요.')),btn('안 들어왔어요',go('admin.giftDelete',g.id,'알림을 지웠어요.'),'w')))):none()))}
   $('aRide').replaceChildren(...(a.rides.length?a.rides.map(x=>row(`${x.from}, 남은 자리 ${x.left}, 신고 ${x.reports}${x.hidden?', 숨김':''}`,x.id,x.hidden,'admin.hideRide','admin.deleteRide')):none()));
   {const t=x=>x?new Date(x).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'',P=a.paid||[],D=P.filter(x=>x.status==='done'),W=P.filter(x=>x.status==='sent'),sum=l=>won(l.reduce((s,x)=>s+x.amount,0));
   {const v=a.visits;$('aVisits').textContent=v?`지금 ${v.now}명 · 최근 1시간 ${v.hour}명 · 오늘 ${v.today}명 · 누적 ${v.total}명`:''}
   $('aPaidSum').textContent=`받음 확인 ${D.length}건 ${sum(D)} · 보냈다고만 한 것 ${W.length}건 ${sum(W)}`;
   $('aPaid').replaceChildren(...(P.length?P.map(x=>el('li',{},el('div',{},el('strong',{},won(x.amount)),el('div',{className:'m'},`${x.name}, ${x.from}에서 ← ${x.donor||'익명의 선배'}`),el('div',{className:'m'},x.status==='done'?`${x.auto?'자동 완료':'받음 확인'} ${t(x.doneAt)||'(시각 기록 전)'}`:`보냈어요 ${t(x.sentAt)} · 학생 확인 대기`)))):none()))}
 }
+let fdDirty=false,fdWas={};$('fFund').addEventListener('input',()=>{fdDirty=true});
+// 금액은 직접 고쳤을 때만 보낸다. 그 사이 '입금 확인'으로 더해진 금액을 옛날 값으로 덮어쓰지 않게
+$('fFund').onsubmit=e=>{e.preventDefault();const r=num($('fdRaised').value),u=num($('fdUsed').value);act(async()=>{await call('admin.fund',{bank:$('fdBank').value,no:$('fdNo').value,holder:$('fdHolder').value,...(r!==fdWas.raised?{raised:r}:{}),...(u!==fdWas.used?{used:u}:{})});fdDirty=false;await admin()},'저장했어요.')};
+$('aFundOn').onclick=()=>{const on=$('aFundOn').textContent==='사이트에 공개하기';if(!on||confirm('계좌번호와 예금주가 모든 방문자에게 보여요. 공개할까요?'))act(async()=>{await call('admin.fundOn');await admin()},on?'공개했어요.':'내렸어요.')};
 let nDirty=false;$('nText').addEventListener('input',()=>{nDirty=true});
 // 관리자 화면을 열어 두면 30초마다 숫자를 새로 불러온다
 setInterval(()=>{if(key&&$('adm').open&&!document.hidden&&!busy)admin().catch(()=>{})},30e3);
@@ -325,9 +363,9 @@ $('fKey').onsubmit=e=>{e.preventDefault();key=$('adminPassword').value;$('adminP
 // 새로고침해도 이 탭을 닫기 전까지는 관리자 화면 유지 (열쇠는 이 브라우저 탭에만 보관)
 try{const k=live&&sessionStorage.getItem('skku-admin');if(k){key=k;$('adm').open=true;admin().catch(()=>{key='';sessionStorage.removeItem('skku-admin')})}}catch{}
 
-const tab=v=>{for(const [b,x] of [['tabRide','ride'],['tabTaxi','taxi']]){$(x).hidden=x!==v;$(b).className=x===v?'':'w';$(b).setAttribute('aria-pressed',x===v)}};
-const route=()=>tab(location.hash==='#ride'?'ride':'taxi');
-$('tabRide').onclick=()=>{location.hash='ride';tab('ride')};$('tabTaxi').onclick=()=>{location.hash='taxi';tab('taxi')};addEventListener('hashchange',route);route();
+const tab=v=>{for(const [b,x] of [['tabRide','ride'],['tabFund','fund'],['tabTaxi','taxi']]){$(x).hidden=x!==v;$(b).className=x===v?'':'w';$(b).setAttribute('aria-pressed',x===v)}};
+function route(){tab(location.hash==='#ride'?'ride':location.hash==='#fund'&&S&&S.fund?'fund':'taxi')}
+$('tabRide').onclick=()=>{location.hash='ride';tab('ride')};$('tabFund').onclick=()=>{location.hash='fund';tab('fund')};$('tabTaxi').onclick=()=>{location.hash='taxi';tab('taxi')};addEventListener('hashchange',route);route();
 // 열어 둔 화면도 15초마다 새로 불러온다. 다른 앱에 갔다 돌아오면 바로 새로 불러온다
 setInterval(()=>{if(!document.hidden&&!busy)refresh().catch(()=>{})},15e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)refresh().catch(()=>{})});
