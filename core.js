@@ -16,7 +16,7 @@
   // 완료 시각은 '보냈어요' 때 r.autoAt에 적어 둔다. autoAt이 없는 건 30분으로 안내받은 예전 요청이다
   const AUTO = 15 * 60e3, OLD_AUTO = 30 * 60e3;
   const autoAt = r => r.autoAt || (r.sentAt || r.at) + OLD_AUTO;
-  const PER_PERSON = 4, PERSON_MAX = 200000;   // 학교 계정 하나당 건수와 합계(원)
+  const PER_PERSON = 4;   // 학교 계정 하나당 건수. 합계 상한은 없다
   const LOCK = 7 * 60e3, KEEP = 48 * 3600e3;
   const PAY_HOSTS = ['qr.kakaopay.com', 'toss.me'];
   const BANKS = ['카카오뱅크', '토스뱅크', '국민', '신한', '우리', '하나', '농협', '기업', 'SC제일', '새마을', '우체국', '케이뱅크'];
@@ -144,8 +144,6 @@
           // 한 사람당 4건까지 (예: 기차 + 역에서 학교까지 택시). 나눠 올라간 건 1건으로 센다
           const own = db.requests.filter(x => x.mail === ctx.mail && x.status !== 'closed');
           if (new Set(own.map(x => x.splitOf || x.id)).size >= PER_PERSON) bad('학교 계정 하나당 요청은 ' + PER_PERSON + '건까지 할 수 있어요.');
-          const room = PERSON_MAX - own.reduce((n, x) => n + x.amount, 0);
-          if (r.amount > room) bad('학교 계정 하나당 합계 ' + PERSON_MAX.toLocaleString('ko-KR') + '원까지예요. ' + (room >= 1000 ? '지금은 ' + room.toLocaleString('ko-KR') + '원까지 더 올릴 수 있어요.' : '더 올릴 수 없어요.'));
           r.mail = ctx.mail;
         }
         // 연속 클릭으로 같은 요청이 두 번 들어오는 것 막기
