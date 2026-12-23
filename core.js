@@ -20,6 +20,7 @@
   const LOCK = 7 * 60e3, KEEP = 48 * 3600e3;
   const PAY_HOSTS = ['qr.kakaopay.com', 'toss.me'];
   const BANKS = ['카카오뱅크', '토스뱅크', '국민', '신한', '우리', '하나', '농협', '기업', 'SC제일', '새마을', '우체국', '케이뱅크'];
+  const GIFT_AUTO = 100000;   // 공동 모금: 이 금액까지는 '보냈어요'만으로 더하고, 넘으면 관리자가 확인한다
   const PLACES = ['인사캠'];
   const REPORTS = 5;   // 서로 다른 브라우저 신고가 이만큼 쌓이면 숨김
 
@@ -82,6 +83,8 @@
     const done = () => db.requests.filter(r => r.status === 'done');
     const total = () => done().reduce((n, r) => n + r.amount, 0);
     const doneCount = () => new Set(done().map(r => r.splitOf || r.id)).size;
+    // counted: 모인 금액에 더한 것만 표시한다. 이 표시가 있어야 지울 때 다시 뺀다
+    const addGift = g => { g.ok = true; g.counted = true; db.fund.raised += g.amount; };
     const fundFull = () => total() + db.fund.raised >= cfg.totalCap;   // 바로 보낸 돈과 모금을 합쳐 상한에 닿으면 모금을 멈춘다
     const shut = () => db.closed || total() >= cfg.totalCap;
     const owned = (list, id, t) => { const r = find(list, id); if (!t || r.owner !== t) bad('올린 브라우저에서만 할 수 있어요.'); return r; };
@@ -203,13 +206,14 @@
       },
       'taxi.report': (a, ctx) => report(find(db.requests, a.id), ctx),
 
-      // 공동 모금에 보냈다는 알림. 관리자가 통장을 보고 입금 확인을 누르면 모인 금액에 더해지고 남긴 말이 사이트에 보인다
+      // 공동 모금에 보냈다는 알림. 바로 모인 금액에 더하고 남긴 말도 보인다. 안 들어온 돈은 관리자가 지우면 다시 빠진다
       'fund.sent': (a, ctx) => {
         if (!db.fund.on || fundFull()) bad('지금은 공동 모금을 받지 않아요.');
         const g = { id: token(6), at: now(), ok: false, amount: int(a.amount, 1000, 5000000, '금액은 1,000원부터 적어 주세요.'), donor: opt(a.donor, 12, '보낸 분 이름'), cheer: opt(a.note, 60, '한마디') };
         limit(ctx, 'fund', 5, 600e3);
         if (db.fund.gifts.length >= 2000) bad('잠시 뒤에 다시 시도해 주세요.');
-        db.fund.gifts.push(g); return {};
+        if (g.amount <= GIFT_AUTO) addGift(g);
+        db.fund.gifts.push(g); return { added: g.ok };
       },
 
       // 같이 타기
@@ -278,8 +282,8 @@
         Object.assign(f, pay, { holder, raised, used }); note('공동 모금 정보 저장'); return {};
       },
       'admin.fundOn': () => { const f = db.fund; if (!f.on && !(f.no && f.holder)) bad('계좌와 예금주를 먼저 저장해 주세요.'); f.on = !f.on; note(f.on ? '공동 모금 공개' : '공동 모금 내림'); return {}; },
-      'admin.giftOk': a => { const g = find(db.fund.gifts, a.id); if (g.ok) bad('이미 확인한 입금이에요.'); g.ok = true; db.fund.raised += g.amount; note('공동 모금 입금 확인', g.id); return {}; },
-      'admin.giftDelete': a => { const g = find(db.fund.gifts, a.id); if (g.ok) bad('확인한 입금은 지울 수 없어요. 모인 금액을 직접 고쳐 주세요.'); db.fund.gifts.splice(db.fund.gifts.indexOf(g), 1); note('공동 모금 알림 삭제', g.id); return {}; },
+      'admin.giftOk': a => { const g = find(db.fund.gifts, a.id); if (g.ok) bad('이미 확인한 입금이에요.'); addGift(g); note('공동 모금 입금 확인', g.id); return {}; },
+      'admin.giftDelete': a => { const g = find(db.fund.gifts, a.id); if (g.counted) db.fund.raised = Math.max(0, db.fund.raised - g.amount); db.fund.gifts.splice(db.fund.gifts.indexOf(g), 1); note('공동 모금 알림 삭제', g.id); return {}; },
       'admin.hideCheer': a => { const r = db.fund.gifts.find(g => g.id === a.id) || find(db.requests, a.id); r.cheerHidden = !r.cheerHidden; note(r.cheerHidden ? '한마디 숨김' : '한마디 다시 보임', r.id); return {}; },
       'admin.hideRide': a => { const x = find(db.rides, a.id); x.hidden = !x.hidden; if (!x.hidden) x.reports = []; note(x.hidden ? '카풀 숨김' : '카풀 다시 보임', x.id); return {}; },
       'admin.delete': a => {
