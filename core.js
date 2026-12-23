@@ -65,6 +65,8 @@
   function create(options, saved, tools) {
     const cfg = { ...DEFAULTS, ...options };
     const db = { requests: [], rides: [], strikes: {}, log: [], verified: {}, notice: '', closed: false, ...saved };
+    // 12월 23일 밤 전체 마감. 한 번만 적용해서 관리자 '마감 풀기'는 그대로 쓸 수 있다
+    if (!db.closedOnce) { db.closed = true; db.closedOnce = true; }
     for (const x of db.rides) x.joins = x.joins || [];
     // 공동 모금: 계좌는 관리자 화면에서만 넣고(코드에 적지 않는다), 공개(on)하기 전에는 아무 데도 안 보인다
     db.fund = { on: false, bank: '', no: '', holder: '', raised: 0, used: 0, gifts: [], ...db.fund };
