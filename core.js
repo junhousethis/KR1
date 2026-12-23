@@ -168,7 +168,7 @@
         const r = find(db.requests, a.id);
         if (r.hidden || r.status !== 'open') bad('방금 다른 분이 맡았어요.');
         if ((db.strikes[who(ctx)] || 0) >= 2) bad('받지 못했다는 신고가 2번 쌓여 보내기를 할 수 없어요.');
-        limit(ctx, 'claim', 10, 600e3);
+        // 보내기 횟수에는 한도를 두지 않는다 (운영자가 공동 모금으로 연달아 보낸다)
         delete r.lastClaim; delete r.lastSender; r.status = 'locked'; r.claim = token(18); r.until = now() + LOCK; r.sender = who(ctx);
         return { claim: r.claim, pay: r.pay, until: r.until };
       },
