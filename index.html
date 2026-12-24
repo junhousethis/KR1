@@ -359,7 +359,7 @@ async function admin(){const a=await call('admin.list');if(!adminShown){adminSho
     $('aGifts').replaceChildren(...(f.gifts.length?f.gifts.map(g=>el('li',{},el('div',{},el('strong',{},won(g.amount)),el('div',{className:'m'},`${g.donor||'익명의 선배'}, ${new Date(g.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})}${g.counted?' · 더해짐':g.ok?' · 확인함 (금액은 직접 적음)':' · 확인 전'}`),g.cheer?el('div',{className:'msg'},`“${g.cheer}”`):''),el('div',{className:'x'},g.ok?'':btn('입금 확인',go('admin.giftOk',g.id,'모인 금액에 더했어요.')),btn('안 들어왔어요',go('admin.giftDelete',g.id,g.counted?'모인 금액에서 뺐어요.':'알림을 지웠어요.'),'w')))):none()))}
   $('aRide').replaceChildren(...(a.rides.length?a.rides.map(x=>row(`${x.from}, 남은 자리 ${x.left}, 신고 ${x.reports}${x.hidden?', 숨김':''}`,x.id,x.hidden,'admin.hideRide','admin.deleteRide')):none()));
   {const t=x=>x?new Date(x).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'',P=a.paid||[],D=P.filter(x=>x.status==='done'),W=P.filter(x=>x.status==='sent'),sum=l=>won(l.reduce((s,x)=>s+x.amount,0));
-  {const v=a.visits;$('aVisits').textContent=v?`지금 ${v.now}명 · 최근 1시간 ${v.hour}명 · 오늘 ${v.today}명 · 누적 ${v.total}명`:''}
+  {const v=a.visits;$('aVisits').textContent=v?`지금 ${v.now}명 · 최근 1시간 ${v.hour}명 · 오늘 ${v.today}명 · 누적 ${v.total}명 · 감사 페이지 ${v.thanks??0}명`:''}
   $('aPaidSum').textContent=`받음 확인 ${D.length}건 ${sum(D)} · 보냈다고만 한 것 ${W.length}건 ${sum(W)}`;
   $('aPaid').replaceChildren(...(P.length?P.map(x=>el('li',{},el('div',{},el('strong',{},won(x.amount)),el('div',{className:'m'},`${x.name}, ${trip(x)} ← ${x.donor||'익명의 선배'}`),el('div',{className:'m'},x.status==='done'?`${x.auto?'자동 완료':'받음 확인'} ${t(x.doneAt)||'(시각 기록 전)'}`:`보냈어요 ${t(x.sentAt)} · 학생 확인 대기`)))):none()))}
 }
