@@ -9,31 +9,31 @@
 <style>
 :root{color-scheme:light;--g:#0b6b47;--ink:#191f1c;--mute:#66706b;--line:#e3e7e4;--tint:#edf5f0}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
 main{max-width:520px;margin:auto;padding:26px 16px 40px}
-h1{font-size:25px;line-height:1.3;margin:0;font-weight:700}p{margin:0}.m{color:var(--mute);font-size:14px}.msg{font-size:14px;margin-top:4px;word-break:break-all}
+h1{font-size:26px;line-height:1.25;margin:0;font-weight:800;letter-spacing:-.035em}b{font-weight:700}p{margin:0}.m{color:var(--mute);font-size:14px}.msg{font-size:14px;margin-top:4px;word-break:break-all}
 button,input,select{font:inherit;color:inherit}
-button,.b{min-height:50px;border:0;border-radius:12px;padding:0 18px;font-weight:600;background:var(--g);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
+button,.b{min-height:50px;border:0;border-radius:12px;padding:0 18px;font-weight:700;background:var(--g);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
 .w{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #cfd6d2}.t{background:none;color:var(--mute);font-weight:400;font-size:14px;padding:0 6px;min-height:44px}
 button:disabled{opacity:.4}:focus-visible{outline:3px solid #7fbfa3;outline-offset:2px}
 input,select{width:100%;height:50px;border:1px solid #cfd6d2;border-radius:12px;padding:0 14px;background:#fff;font-size:16px}
 label{display:grid;gap:6px;font-size:14px;font-weight:600}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0 14px}.tabs button{min-height:56px;font-size:17px}.tabs.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tabs.three button{font-size:16px;padding:0}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0 14px}.tabs button{min-height:56px;font-size:18px;font-weight:800}.tabs.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tabs.three button{font-size:16px;padding:0}
 .fund{border:2px solid var(--g);border-radius:16px;padding:20px 16px 16px;display:grid;gap:14px}.fund h2{margin:0;font-size:20px;line-height:1.35}.fund .big{font-size:34px;line-height:1.2;font-weight:700;color:var(--g)}.fund .fb{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#b9dccb}.fund .fb i{background:var(--g)}
 .note{background:var(--tint);border-radius:12px;padding:13px 15px;font-size:15px}
 .demo{background:#fff4d6;border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:16px}
 ul{list-style:none;margin:0;padding:0}
 .grp{margin:20px 0 0;font-size:15px;color:var(--g);font-weight:700;display:flex;justify-content:space-between}.grp span{color:var(--mute);font-weight:400}
-.cards li{border-bottom:1px solid var(--line);padding:15px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}.cards strong{font-size:20px}.closed{background:#fdeaea;margin-top:14px}
+.cards li{border-bottom:1px solid var(--line);padding:15px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}.cards strong{font-size:20px;font-weight:800}.closed{background:#fdeaea;margin-top:14px}
 #reqs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:15px 0;border-bottom:1px solid var(--line)}
-#reqs strong{font-size:20px;font-weight:700}.x{grid-column:1/-1;display:flex;gap:8px;margin-top:8px}.x>*{flex:1}
-details{border:1px solid #cfd6d2;border-radius:12px;margin-top:12px}summary{list-style:none;cursor:pointer;padding:14px 16px;font-weight:600;display:flex;justify-content:space-between}summary::-webkit-details-marker{display:none}summary::after{content:"+";color:var(--mute)}details[open]>summary::after{content:"−"}
+#reqs strong{font-size:22px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.x{grid-column:1/-1;display:flex;gap:8px;margin-top:8px}.x>*{flex:1}
+details{border:1px solid #cfd6d2;border-radius:12px;margin-top:12px}summary{list-style:none;cursor:pointer;padding:16px;font-size:17px;font-weight:700;display:flex;justify-content:space-between}summary::-webkit-details-marker{display:none}summary::after{content:"+";color:var(--mute)}details[open]>summary::after{content:"−"}
 form{display:grid;gap:14px;padding:4px 16px 16px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .seg{display:flex;gap:8px;flex-wrap:wrap}.seg button{flex:1;min-width:88px;padding:0 8px;background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #cfd6d2}.seg button[aria-pressed=true]{background:var(--tint);color:var(--g);box-shadow:inset 0 0 0 2px var(--g)}
 .item{padding:16px 0;border-bottom:1px solid var(--line)}.r{display:flex;justify-content:space-between;gap:10px}.bar{height:8px;border-radius:4px;background:var(--line);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
 .pay{display:grid;gap:12px;margin:18px 0}
 dialog{border:0;padding:24px 16px calc(20px + env(safe-area-inset-bottom,0px));width:100%;max-width:520px;margin:auto auto 0;border-radius:20px 20px 0 0;color:var(--ink);background:#fff}dialog::backdrop{background:#0009}
-dialog h2{font-size:26px;margin:0 0 2px}.stack{display:grid;gap:10px;margin-top:18px}.acct{background:#f4f6f5;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}.acct b{user-select:all}.acct button{min-height:44px}
+dialog h2{font-size:28px;font-weight:800;letter-spacing:-.025em;margin:0 0 2px}.stack{display:grid;gap:10px;margin-top:18px}.acct{background:#f4f6f5;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}.acct b{user-select:all}.acct button{min-height:44px}
 footer{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}footer details{border:0}footer summary{padding:12px 0;font-weight:400;font-size:14px;color:var(--mute);justify-content:start;gap:6px}footer form{padding:4px 0}footer h3{font-size:16px;margin:18px 0 0}footer li{padding:10px 0;border-bottom:1px solid var(--line)}
 body.busy button,body.busy .b{opacity:.55;pointer-events:none}
 .logo{display:block;width:44px;height:44px;object-fit:contain;opacity:.55;margin:0 0 10px}main{position:relative;z-index:1}
@@ -44,14 +44,21 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
 .motto .ko{font-family:"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif;font-size:14.5px;line-height:1.5;margin-top:10px}
 .motto figcaption{font-size:12px;opacity:.7;margin-top:6px}
 #noticeBox b{font-weight:700}#noticeBox mark{background:linear-gradient(transparent 45%,#ffd84d 45%);color:inherit;padding:0 2px}
-#cheers{margin-top:36px;text-align:center}
-.ch-t{font-family:"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif;font-size:17px;font-weight:600;color:#0f3527;letter-spacing:.04em}
-.ch-s{font-size:12.5px;color:var(--mute);margin-top:2px}
-.ch-box{max-height:230px;overflow-y:auto;margin-top:10px;padding:14px 4px;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}.ch-box::-webkit-scrollbar{display:none}
-#cheerList li{font-family:"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif;font-size:14.5px;line-height:1.65;color:#2b3a33;padding:12px 6px}
+#cheers{margin-top:40px;text-align:center}
+.ch-t{font-family:"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif;font-size:20px;font-weight:700;color:#0f3527;letter-spacing:0}
+.ch-s{font-size:14px;color:var(--mute);margin-top:2px}
+.ch-box{max-height:420px;overflow-y:auto;margin-top:8px}
+#cheerList li{font-family:"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif;font-size:16px;font-weight:600;line-height:1.6;color:#2b3a33;padding:12px 6px}
 #cheerList li+li{border-top:1px dashed #d9e2dc}
 #cheerList li.only{font-size:13px;color:var(--mute);padding:8px 6px}
 #cheerList .by{display:block;font-family:Pretendard,sans-serif;font-size:12px;color:var(--mute);margin-top:3px}
+.give{margin-top:22px;border-radius:18px;padding:22px 18px 18px;background:var(--tint)}
+.give h2{margin:0;font-size:22px;line-height:1.3;font-weight:800;letter-spacing:-.025em;color:#0f3527}.gs{font-size:15px;font-weight:500;color:#40504a;margin-top:4px}
+.give ul{margin-top:12px}.give li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid #cfe0d6}
+.give strong{display:block;font-size:16px;font-weight:700;line-height:1.35}.give li span{font-size:13.5px;color:#55635c;line-height:1.4}
+.give li>b{font-size:19px;font-weight:800;color:var(--g);white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.give li>i{font-style:normal;font-size:14px;font-weight:600;color:#55635c;white-space:nowrap}
+.give li:first-child>b{font-size:24px}.gf{font-size:13px;color:#55635c;line-height:1.5;border-top:1px solid #cfe0d6;padding-top:12px}
+#waiting{margin-top:26px;font-size:21px;font-weight:800;letter-spacing:-.025em}
 #msg{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:12px;width:max-content;max-width:calc(100vw - 32px);z-index:9;margin:0;border:0}
 </style>
 </head>
@@ -124,14 +131,30 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
         <button id="tBtn">요청 올리기</button>
         <p class="m">한 사람당 4건까지 올릴 수 있어요. 기차와 택시처럼 따로 탔다면 영수증마다 한 건씩 올려 주세요. 한 건에 10만 원까지 되고, 4만 원 이상은 두 건, 8만 원 이상은 세 건으로 나눠 올라가요. 선배 여러 분이 나눠 보내 주시는 거라 신청은 1건으로 세요. 집에 가는 길 교통비도 받을 수 있어요. 택시는 내린 뒤에 올려 주세요. 같이 탔다면 내 몫만 청구해 주세요. 계좌는 ‘보내기’를 누른 사람에게만 보이고, 돈을 받으면 지워져요. 다른 기기에서는 같은 학교 계정으로 로그인하면 관리할 수 있어요.</p>
       </form></details>
-    <p id="waiting" style="margin-top:16px;font-size:17px;font-weight:700"></p>
+    <section class="give" aria-labelledby="gvT">
+      <h2 id="gvT">선배님들이 보태 주신 마음</h2>
+      <p class="gs">12월 23일 총회를 위해 곳곳에서 모인 후원이에요.</p>
+      <ul>
+        <li><div><strong>이 사이트로 전한 교통비</strong><span><span id="gvN"></span>공동 모금에서 보낸 금액 포함</span></div><b id="gvSum"></b></li>
+        <li><div><strong>에타 졸업생 모임</strong><span>51명</span></div><b>997만 원</b></li>
+        <li><div><strong>오픈카톡 졸업생 모임</strong><span>63명</span></div><b>844만 원</b></li>
+        <li><div><strong>오픈카톡 졸업생 모임 2</strong><span>약 80명 · 담요 1,600장, 김밥 150줄, 토스트 100개, 빵</span></div><b>약 310만 원</b></li>
+        <li><div><strong>컴교 선배님</strong><span>마돌쇠</span></div><b>300만 원</b></li>
+        <li><div><strong>숙소·식사 후원 사이트</strong></div><b>230만 원</b></li>
+        <li><div><strong>총학생회 공식 모금</strong></div><i>확인 중</i></li>
+        <li><div><strong>교통비 공동 모금</strong></div><i>정산 중</i></li>
+        <li><div><strong>선결제와 간식차</strong><span>이디야, 식당 선결제, 커피차, 푸드트럭, 음식 배달</span></div><i>금액 미집계</i></li>
+      </ul>
+      <p class="gf">12월 24일 에브리타임 글과 댓글을 모아 적었어요. 실제 금액과 다를 수 있고, 서로 겹치는 금액이 있을 수 있어 합계는 적지 않았어요.</p>
+    </section>
+    <p id="waiting"></p>
     <p class="m" id="taxiSum"></p>
     <ul id="reqs"><li class="m">불러오는 중…</li></ul>
   </section>
 
   <section id="cheers" hidden aria-label="선배들이 남긴 말">
     <p class="ch-t">선배들이 남긴 말</p>
-    <p class="ch-s">보내 주신 마음과 함께 도착한 말들</p>
+    <p class="ch-s">남겨 주신 말은 모두 보관하고 있어요</p>
     <div class="ch-box" id="chBox"><ul id="cheerList"></ul></div>
   </section>
   <footer>
@@ -228,7 +251,8 @@ function sendTaxi(r){const c=claims[r.id],img=el('img',{alt:'학생이 올린 �
 function fmt(t){const out=[];const re=/\*\*([^*\n]+)\*\*|==([^=\n]+)==/g;let i=0,m;while((m=re.exec(t))){if(m.index>i)out.push(t.slice(i,m.index));out.push(m[1]!=null?el('b',{},m[1]):el('mark',{},m[2]));i=re.lastIndex}if(i<t.length)out.push(t.slice(i));return out}
 // 선배들이 남긴 말: 맨 아래에 작게, 천천히 흘러가고 손으로도 넘겨 볼 수 있다
 let chSig='',adminShown=false;
-function drawCheers(){const L=S.cheers||[];$('cheers').hidden=!L.length;const k=JSON.stringify(L);if(k===chSig)return;chSig=k;
+// 방문자에게는 글이 있는 최근 말 5개만 보인다. 관리자는 숨기기를 할 수 있게 전부 본다. 원본은 서버의 words에 그대로 남는다
+function drawCheers(){const L=key?S.cheers||[]:(S.cheers||[]).filter(c=>c.t).slice(0,5);$('cheers').hidden=!L.length;const k=JSON.stringify(L);if(k===chSig)return;chSig=k;
   $('cheerList').replaceChildren(...L.map(c=>el('li',c.t?{}:{className:'only'},c.t?`“${c.t}”`:'마음을 보탰어요',c.by?el('span',{className:'by'},`— ${c.by}`):'',key?el('button',{type:'button',className:'t',style:'min-height:32px;font-size:12px',on:()=>{if(confirm('이 한마디를 사이트에서 숨길까요?'))act(async()=>{await call('admin.hideCheer',{id:c.id});chSig=''},'숨겼어요.')}},'숨기기 (관리자)'):'')))}
 {let hold=0;const box=$('chBox'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   for(const ev of ['pointerdown','touchstart','wheel'])box.addEventListener(ev,()=>{hold=Date.now()+4000},{passive:true});
@@ -254,7 +278,8 @@ function draw(){
   drawFund();
   drawCheers();
   $('waiting').textContent=`도움을 기다리는 후배 ${S.waiting||0}명`;
-  $('taxiSum').textContent=S.taxi.count?`지금까지 ${S.taxi.count}건, ${won(S.taxi.sum)}이 전달됐어요.`:'';
+  $('taxiSum').textContent=S.taxi.count?`지금까지 ${S.taxi.count.toLocaleString('ko-KR')}건, ${won(S.taxi.sum)}이 전달됐어요.`:'';
+  $('gvN').textContent=S.taxi.count?`${S.taxi.count.toLocaleString('ko-KR')}건 · `:'';$('gvSum').textContent=S.taxi.sum>=1e6?`약 ${(Math.round(S.taxi.sum/1e5)*10).toLocaleString('ko-KR')}만 원`:won(S.taxi.sum);
   {let ch=false;for(const r of S.requests)if(r.owner&&mine[r.id]!==r.owner){mine[r.id]=r.owner;ch=true}else if(r.splitOf&&mine[r.splitOf]&&!mine[r.id]){mine[r.id]=mine[r.splitOf];ch=true}if(ch)remember()}
   // 내가 맡은 것과 내 요청이 먼저. 그다음 도움을 기다리는 요청(최근 것부터), 송금 중, 입금 확인 대기(곧 자동 완료될수록 아래)
   const step={open:0,locked:1,sent:2},rank=r=>claims[r.id]?0:mine[r.id]?1:2;
