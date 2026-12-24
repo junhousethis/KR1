@@ -147,6 +147,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
         <p class="m" style="margin-top:14px">선배가 ‘보냈어요’를 누르면 자동으로 모인 금액에 더해져요. 통장에 없는 건 ‘안 들어왔어요’를 누르면 금액과 한마디가 빠져요. 10만 원이 넘는 건 ‘입금 확인’을 눌러야 더해져요. 알림 없이 들어온 돈은 위 칸에 직접 더해 주세요.</p><ul id="aGifts"></ul>
         <h3>보내기</h3><p class="m" id="aPauseState" style="margin-top:6px"></p><button type="button" id="aPause" class="w" style="width:100%;margin-top:8px"></button>
         <div class="x"><button type="button" id="aClose" class="w">마감하기</button><button type="button" id="aWipe" class="w">행사 끝, 정보 지우기</button></div>
+        <h3>선배들의 한마디</h3><p class="m" style="margin-top:6px">지워지지 않게 따로 보관하고 있어요. ‘정보 지우기’를 눌러도 남아요. Railway에서 서비스나 Volume을 삭제하면 사라지니 그 전에 꼭 내려받으세요.</p><button type="button" id="aWords" class="w" style="width:100%;margin-top:8px">한마디 전부 내려받기 (엑셀용)</button>
         <h3>방문자</h3><p id="aVisits" style="margin-top:6px"></p><p class="m">같은 주소(IP)는 한 명으로 세요. 와이파이와 LTE를 오가면 두 명으로 셀 수 있어요. 12월 22일 밤 11시 반쯤부터 셌어요. 관리자 화면을 열어 두면 30초마다 새로 불러와요.</p><h3>송금 기록</h3><p class="m" id="aPaidSum"></p><ul id="aPaid"></ul><h3>택시비 요청</h3><ul id="aReq"></ul><h3>카풀 글</h3><ul id="aRide"></ul></div>
     </details>
   </footer>
@@ -371,6 +372,10 @@ let nDirty=false;$('nText').addEventListener('input',()=>{nDirty=true});
 setInterval(()=>{if(key&&$('adm').open&&!document.hidden&&!busy)admin().catch(()=>{})},30e3);
 $('fNotice').onsubmit=e=>{e.preventDefault();act(async()=>{await call('admin.notice',{text:$('nText').value});nDirty=false;await admin()},$('nText').value.trim()?'공지를 올렸어요.':'공지를 내렸어요.')};
 $('aPause').onclick=()=>{const on=!aPaused;act(async()=>{await call('admin.pause',{on});await admin()},on?'이제 관리자만 보낼 수 있어요.':'이제 누구나 보낼 수 있어요.')};
+$('aWords').onclick=()=>{let n=0;act(async()=>{const {words}=await call('admin.words');n=words.length;
+  const st={ok:'공개',wait:'입금 확인 전',missing:'못 받았다고 함',deleted:'알림 삭제됨'},q=v=>{v=String(v);if(/^[=+\-@\t]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  const csv='\ufeff'+[['시각','한마디','이름','어디에','상태'],...words.map(w=>[new Date(w.at).toLocaleString('ko-KR'),w.t,w.by,w.src==='fund'?'공동 모금':'직접 후원',w.hidden?'숨김':st[w.state]||w.state])].map(r=>r.map(q).join(',')).join('\r\n');
+  const a=el('a',{href:URL.createObjectURL(new Blob([csv],{type:'text/csv'})),download:'선배들의-한마디.csv'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}).then(()=>n&&say(`${n}개를 내려받았어요.`))};
 $('aClose').onclick=()=>act(async()=>{await call('admin.close');await admin()},'바꿨어요.');
 let wipeArm=0;$('aWipe').onclick=()=>{if(Date.now()-wipeArm>5000){wipeArm=Date.now();return say('되돌릴 수 없어요. 5초 안에 한 번 더 누르면 지워요.')}act(async()=>{await call('admin.wipe');await admin()},'계좌와 카풀 글을 모두 지웠어요.')};
 $('fKey').onsubmit=e=>{e.preventDefault();key=$('adminPassword').value;$('adminPassword').value='';admin().catch(x=>{key='';try{sessionStorage.removeItem('skku-admin')}catch{}say(x.message)})};

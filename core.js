@@ -95,6 +95,16 @@
     const doneCount = () => new Set(done().map(r => r.splitOf || r.id)).size;
     // counted: 모인 금액에 더한 것만 표시한다. 이 표시가 있어야 지울 때 다시 뺀다
     const addGift = g => { g.ok = true; g.counted = true; db.fund.raised += g.amount; };
+    // 선배들의 한마디 보관함. 요청이나 모금 알림이 지워져도, '정보 지우기'를 해도 여기서는 지우지 않는다. 계좌와 금액은 넣지 않는다
+    // state: ok(보임) / wait(모금 확인 전) / missing(못 받았다고 함) / deleted(관리자가 알림 삭제)
+    const keepWord = (x, src, state = 'ok') => { if (x.cheer || x.donor) db.words.push({ id: x.id, src, at: x.sentAt || x.doneAt || x.at, t: x.cheer || '', by: x.donor || '', state, hidden: !!x.cheerHidden }); };
+    const markWord = (id, o) => { const w = db.words.findLast(w => w.id === id); if (w) Object.assign(w, o); };
+    if (!Array.isArray(db.words)) {
+      db.words = [];
+      db.requests.filter(r => r.status === 'sent' || r.status === 'done').forEach(r => keepWord(r, 'taxi'));
+      db.fund.gifts.forEach(g => keepWord(g, 'fund', g.ok ? 'ok' : 'wait'));
+      db.words.sort((a, b) => a.at - b.at);
+    }
     const inPause = () => !db.pauseSkip && now() >= PAUSE_FROM && now() < PAUSE_TO;
     const paused = () => !!db.paused || inPause();
     const fundFull = () => cfg.fundClosed || db.fund.raised >= cfg.totalCap;   // 모금액만 센다
@@ -198,7 +208,7 @@
           if (r.by) rest.by = r.by;
           r.amount = part; if (!r.splitOf) r.splitOf = r.id; db.requests.push(rest); split = rest.id;
         }
-        r.donor = donor; r.cheer = cheer; r.sentAt = now(); r.autoAt = r.sentAt + AUTO; r.status = 'sent';
+        r.donor = donor; r.cheer = cheer; r.sentAt = now(); r.autoAt = r.sentAt + AUTO; r.status = 'sent'; keepWord(r, 'taxi');
         return split ? { split } : {};
       },
       'taxi.received': a => {
@@ -210,7 +220,7 @@
       'taxi.missing': a => {
         const r = owned(db.requests, a.id, a.owner); if (r.status !== 'sent') bad('아직 보냈다는 표시가 없어요.');
         if (r.sender) db.strikes[r.sender] = (db.strikes[r.sender] || 0) + 1;
-        delete r.sender; reopen(r); return {};
+        markWord(r.id, { state: 'missing' }); delete r.sender; reopen(r); return {};
       },
       'taxi.cancel': a => {
         const r = owned(db.requests, a.id, a.owner);
@@ -226,7 +236,7 @@
         limit(ctx, 'fund', 5, 600e3);
         if (db.fund.gifts.length >= 2000) bad('잠시 뒤에 다시 시도해 주세요.');
         if (g.amount <= GIFT_AUTO) addGift(g);
-        db.fund.gifts.push(g); return { added: g.ok };
+        db.fund.gifts.push(g); keepWord(g, 'fund', g.ok ? 'ok' : 'wait'); return { added: g.ok };
       },
 
       // 같이 타기
@@ -263,6 +273,9 @@
       'ride.report': (a, ctx) => report(find(db.rides, a.id), ctx),
 
       // 총무
+      // 사이트에 공개된 한마디 전체 (state는 최근 150개만 준다). 숨긴 것과 확인 안 된 것은 빼고, 개수만 알려 준다
+      words: () => ({ kept: db.words.length, words: db.words.filter(w => w.state === 'ok' && !w.hidden).map(w => ({ t: w.t, by: w.by })).reverse() }),
+      'admin.words': () => ({ words: db.words }),
       'admin.list': () => ({
         closed: db.closed, paused: paused(), notice: db.notice || '',
         fund: { ...db.fund, gifts: db.fund.gifts.slice(-200).reverse() },
@@ -296,9 +309,9 @@
         Object.assign(f, pay, { holder, raised, used }); note('공동 모금 정보 저장'); return {};
       },
       'admin.fundOn': () => { const f = db.fund; if (!f.on && !(f.no && f.holder)) bad('계좌와 예금주를 먼저 저장해 주세요.'); f.on = !f.on; note(f.on ? '공동 모금 공개' : '공동 모금 내림'); return {}; },
-      'admin.giftOk': a => { const g = find(db.fund.gifts, a.id); if (g.ok) bad('이미 확인한 입금이에요.'); addGift(g); note('공동 모금 입금 확인', g.id); return {}; },
-      'admin.giftDelete': a => { const g = find(db.fund.gifts, a.id); if (g.counted) db.fund.raised = Math.max(0, db.fund.raised - g.amount); db.fund.gifts.splice(db.fund.gifts.indexOf(g), 1); note('공동 모금 알림 삭제', g.id); return {}; },
-      'admin.hideCheer': a => { const r = db.fund.gifts.find(g => g.id === a.id) || find(db.requests, a.id); r.cheerHidden = !r.cheerHidden; note(r.cheerHidden ? '한마디 숨김' : '한마디 다시 보임', r.id); return {}; },
+      'admin.giftOk': a => { const g = find(db.fund.gifts, a.id); if (g.ok) bad('이미 확인한 입금이에요.'); addGift(g); markWord(g.id, { state: 'ok' }); note('공동 모금 입금 확인', g.id); return {}; },
+      'admin.giftDelete': a => { const g = find(db.fund.gifts, a.id); if (g.counted) db.fund.raised = Math.max(0, db.fund.raised - g.amount); db.fund.gifts.splice(db.fund.gifts.indexOf(g), 1); markWord(g.id, { state: 'deleted' }); note('공동 모금 알림 삭제', g.id); return {}; },
+      'admin.hideCheer': a => { const r = db.fund.gifts.find(g => g.id === a.id) || find(db.requests, a.id); r.cheerHidden = !r.cheerHidden; markWord(r.id, { hidden: r.cheerHidden }); note(r.cheerHidden ? '한마디 숨김' : '한마디 다시 보임', r.id); return {}; },
       'admin.hideRide': a => { const x = find(db.rides, a.id); x.hidden = !x.hidden; if (!x.hidden) x.reports = []; note(x.hidden ? '카풀 숨김' : '카풀 다시 보임', x.id); return {}; },
       'admin.delete': a => {
         const r = find(db.requests, a.id);
