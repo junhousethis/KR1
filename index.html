@@ -139,6 +139,10 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
     <details id="adm"><summary>관리자</summary>
       <form id="fKey"><label>관리자 열쇠<input id="adminPassword" type="password" autocomplete="off"></label><button>열기</button></form>
       <div id="admBody" hidden>
+        <h3>감사 페이지 방문자</h3>
+        <p id="aThanks" style="font-size:44px;font-weight:800;line-height:1.2;margin-top:4px"></p>
+        <p class="m" id="aThanksNote" style="margin-top:6px"></p>
+        <details id="admRest" style="margin-top:20px"><summary>나머지 메뉴 보기</summary>
         <h3>공지</h3><form id="fNotice"><label>사이트 맨 위에 보일 공지 (비우면 내려가요)<span class="m" style="font-weight:400">**굵게** 처럼 별 두 개로 감싸면 굵게, ==형광펜== 처럼 등호 두 개로 감싸면 형광펜이에요.</span><textarea id="nText" maxlength="300" rows="3" style="width:100%;border:1px solid #cfd6d2;border-radius:12px;padding:10px 14px;font:inherit;font-size:16px"></textarea></label><button>공지 저장</button></form>
         <h3>공동 모금</h3><p class="m" id="aFundState" style="margin-top:6px"></p>
         <form id="fFund"><div class="two"><label>은행<select id="fdBank"></select></label><label>예금주<input id="fdHolder" maxlength="20" autocomplete="off"></label></div><label>계좌번호<input id="fdNo" inputmode="numeric" autocomplete="off"></label>
@@ -148,7 +152,7 @@ body.busy button,body.busy .b{opacity:.55;pointer-events:none}
         <h3>보내기</h3><p class="m" id="aPauseState" style="margin-top:6px"></p><button type="button" id="aPause" class="w" style="width:100%;margin-top:8px"></button>
         <div class="x"><button type="button" id="aClose" class="w">마감하기</button><button type="button" id="aWipe" class="w">행사 끝, 정보 지우기</button></div>
         <h3>선배들의 한마디</h3><p class="m" style="margin-top:6px">지워지지 않게 따로 보관하고 있어요. ‘정보 지우기’를 눌러도 남아요. Railway에서 서비스나 Volume을 삭제하면 사라지니 그 전에 꼭 내려받으세요.</p><button type="button" id="aWords" class="w" style="width:100%;margin-top:8px">한마디 전부 내려받기 (엑셀용)</button>
-        <h3>방문자</h3><p id="aVisits" style="margin-top:6px"></p><p class="m">같은 주소(IP)는 한 명으로 세요. 와이파이와 LTE를 오가면 두 명으로 셀 수 있어요. 12월 22일 밤 11시 반쯤부터 셌어요. 관리자 화면을 열어 두면 30초마다 새로 불러와요.</p><h3>송금 기록</h3><p class="m" id="aPaidSum"></p><ul id="aPaid"></ul><h3>택시비 요청</h3><ul id="aReq"></ul><h3>카풀 글</h3><ul id="aRide"></ul></div>
+        <h3>전체 방문자 (두 페이지 합쳐서)</h3><p id="aVisits" style="margin-top:6px"></p><p class="m">같은 주소(IP)는 한 명으로 세요. 와이파이와 LTE를 오가면 두 명으로 셀 수 있어요. 12월 22일 밤 11시 반쯤부터 셌어요. 관리자 화면을 열어 두면 30초마다 새로 불러와요.</p><h3>송금 기록</h3><p class="m" id="aPaidSum"></p><ul id="aPaid"></ul><h3>택시비 요청</h3><ul id="aReq"></ul><h3>카풀 글</h3><ul id="aRide"></ul></details></div>
     </details>
   </footer>
 </main>
@@ -347,7 +351,9 @@ $('rTime').oninput=e=>{const d=e.target.value.replace(/\D/g,'').slice(0,4);e.tar
 $('fRide').onsubmit=e=>{e.preventDefault();const f=e.target,t=nextAt($('rTime').value);if(!t)return say('출발 시각은 1230처럼 숫자로 써 주세요.');if(t<Date.now()-60e3)return say('이미 지난 시간이에요. 출발 시각을 다시 확인해 주세요.');
   act(async()=>{const x=await call('ride.add',{from:$('rFrom').value,leave:t,seats:+$('rSeats').value,chat:$('rChat').value.trim()});myRides[x.id]=x.owner;f.reset();$('askRide').open=false},new Date(t).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})+' 출발로 올렸어요.')};
 let aPaused=false;
-async function admin(){const a=await call('admin.list');if(!adminShown){adminShown=true;chSig='';sig='';if(S){drawCheers();draw()}}$('admBody').hidden=false;$('fKey').hidden=true;if(!nDirty&&document.activeElement!==$('nText'))$('nText').value=a.notice||'';$('aClose').textContent=a.closed?'마감 풀기':'마감하기';aPaused=a.paused;$('aPause').textContent=a.paused?'누구나 보내게 하기':'관리자만 보내게 하기';$('aPauseState').textContent=a.paused?'지금은 관리자만 보낼 수 있어요. 요청은 계속 올라와요.':'지금은 누구나 보낼 수 있어요.';
+async function admin(){const a=await call('admin.list');
+  {const v=a.visits,f=n=>n.toLocaleString('ko-KR')+'명';$('aThanks').textContent=v?f(v.thanks):'';$('aThanksNote').textContent=v?`12월 24일 밤 11시 54분부터 들어온 ${f(v.thanks-v.thanksMixed)}은 감사 페이지를 연 사람만 셌어요. 그 전 저녁 6시 25분부터의 ${f(v.thanksMixed)}에는 택시비 사이트만 본 사람도 섞여 있어요. 같은 주소(IP)는 한 명으로 세요.`:''}
+  if(!adminShown){adminShown=true;chSig='';sig='';if(S){drawCheers();draw()}}$('admBody').hidden=false;$('fKey').hidden=true;if(!nDirty&&document.activeElement!==$('nText'))$('nText').value=a.notice||'';$('aClose').textContent=a.closed?'마감 풀기':'마감하기';aPaused=a.paused;$('aPause').textContent=a.paused?'누구나 보내게 하기':'관리자만 보내게 하기';$('aPauseState').textContent=a.paused?'지금은 관리자만 보낼 수 있어요. 요청은 계속 올라와요.':'지금은 누구나 보낼 수 있어요.';
   try{sessionStorage.setItem('skku-admin',key)}catch{}
   const go=(n,id,m)=>()=>act(async()=>{await call(n,{id});await admin()},m),none=()=>[el('li',{className:'m'},'없음')];
   const row=(t,id,hidden,hide,del)=>el('li',{},el('span',{},t),el('div',{className:'x'},btn(hidden?'다시 보이기':'숨기기',go(hide,id,'바꿨어요.'),'w'),btn('삭제',go(del,id,'삭제했어요.'),'w')));
@@ -359,7 +365,7 @@ async function admin(){const a=await call('admin.list');if(!adminShown){adminSho
     $('aGifts').replaceChildren(...(f.gifts.length?f.gifts.map(g=>el('li',{},el('div',{},el('strong',{},won(g.amount)),el('div',{className:'m'},`${g.donor||'익명의 선배'}, ${new Date(g.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})}${g.counted?' · 더해짐':g.ok?' · 확인함 (금액은 직접 적음)':' · 확인 전'}`),g.cheer?el('div',{className:'msg'},`“${g.cheer}”`):''),el('div',{className:'x'},g.ok?'':btn('입금 확인',go('admin.giftOk',g.id,'모인 금액에 더했어요.')),btn('안 들어왔어요',go('admin.giftDelete',g.id,g.counted?'모인 금액에서 뺐어요.':'알림을 지웠어요.'),'w')))):none()))}
   $('aRide').replaceChildren(...(a.rides.length?a.rides.map(x=>row(`${x.from}, 남은 자리 ${x.left}, 신고 ${x.reports}${x.hidden?', 숨김':''}`,x.id,x.hidden,'admin.hideRide','admin.deleteRide')):none()));
   {const t=x=>x?new Date(x).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'',P=a.paid||[],D=P.filter(x=>x.status==='done'),W=P.filter(x=>x.status==='sent'),sum=l=>won(l.reduce((s,x)=>s+x.amount,0));
-  {const v=a.visits;$('aVisits').textContent=v?`지금 ${v.now}명 · 최근 1시간 ${v.hour}명 · 오늘 ${v.today}명 · 누적 ${v.total}명 · 감사 페이지 ${v.thanks??0}명`:''}
+  {const v=a.visits;$('aVisits').textContent=v?`지금 ${v.now}명 · 최근 1시간 ${v.hour}명 · 오늘 ${v.today}명 · 누적 ${v.total}명`:''}
   $('aPaidSum').textContent=`받음 확인 ${D.length}건 ${sum(D)} · 보냈다고만 한 것 ${W.length}건 ${sum(W)}`;
   $('aPaid').replaceChildren(...(P.length?P.map(x=>el('li',{},el('div',{},el('strong',{},won(x.amount)),el('div',{className:'m'},`${x.name}, ${trip(x)} ← ${x.donor||'익명의 선배'}`),el('div',{className:'m'},x.status==='done'?`${x.auto?'자동 완료':'받음 확인'} ${t(x.doneAt)||'(시각 기록 전)'}`:`보냈어요 ${t(x.sentAt)} · 학생 확인 대기`)))):none()))}
 }
@@ -379,6 +385,8 @@ $('aWords').onclick=()=>{let n=0;act(async()=>{const {words}=await call('admin.w
 $('aClose').onclick=()=>act(async()=>{await call('admin.close');await admin()},'바꿨어요.');
 let wipeArm=0;$('aWipe').onclick=()=>{if(Date.now()-wipeArm>5000){wipeArm=Date.now();return say('되돌릴 수 없어요. 5초 안에 한 번 더 누르면 지워요.')}act(async()=>{await call('admin.wipe');await admin()},'계좌와 카풀 글을 모두 지웠어요.')};
 $('fKey').onsubmit=e=>{e.preventDefault();key=$('adminPassword').value;$('adminPassword').value='';admin().catch(x=>{key='';try{sessionStorage.removeItem('skku-admin')}catch{}say(x.message)})};
+// /taxi#admin 으로 들어오면 관리자 칸을 바로 연다
+if(location.hash==='#admin'){$('adm').open=true;setTimeout(()=>$('adm').scrollIntoView(),300)}
 // 새로고침해도 이 탭을 닫기 전까지는 관리자 화면 유지 (열쇠는 이 브라우저 탭에만 보관)
 try{const k=live&&sessionStorage.getItem('skku-admin');if(k){key=k;$('adm').open=true;admin().catch(()=>{key='';sessionStorage.removeItem('skku-admin')})}}catch{}
 

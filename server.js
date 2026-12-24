@@ -121,8 +121,8 @@ const readPhoto = v => {
 const VISITS = path.join(DIR, 'visits.json');
 const visits = new Map();
 try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(VISITS, 'utf8')))) visits.set(k, v); } catch {}
-// 감사 페이지 방문은 셋째 칸에 처음 본 시각을 남긴다. 따로 세기 전(12/24 18:25~12/25 00:05)에 온 주소는 감사 페이지를 본 것으로 친다
-const THANKS_FROM = Date.parse('2026-12-24T18:25:00+09:00'), THANKS_SPLIT = Date.parse('2026-12-25T00:05:00+09:00');
+// 감사 페이지 방문은 셋째 칸에 처음 본 시각을 남긴다. 따로 세기 전(12/24 18:25~23:54)에 온 주소는 감사 페이지를 본 것으로 친다
+const THANKS_FROM = Date.parse('2026-12-24T18:25:00+09:00'), THANKS_SPLIT = Date.parse('2026-12-24T23:54:40+09:00');
 for (const v of visits.values()) if (!v[2] && v[1] >= THANKS_FROM && v[1] < THANKS_SPLIT) v[2] = v[1];
 let visitsDirty = false;
 const seen = (req, isThanks) => {
@@ -139,9 +139,9 @@ setInterval(saveVisits, 30e3).unref();
 process.on('SIGTERM', () => { saveVisits(); process.exit(0); });
 const visitStats = () => {
   const t = Date.now(), d = new Date(t + 9 * 3600e3); d.setUTCHours(0, 0, 0, 0); const today = d.getTime() - 9 * 3600e3;
-  let day = 0, hour = 0, now = 0, thanks = 0;
-  for (const [f, l, th] of visits.values()) { if (th) thanks++; if (l >= today) day++; if (l >= t - 3600e3) hour++; if (l >= t - 5 * 60e3) now++; }
-  return { total: visits.size, today: day, hour, now, thanks };
+  let day = 0, hour = 0, now = 0, thanks = 0, thanksMixed = 0;
+  for (const [f, l, th] of visits.values()) { if (th) { thanks++; if (th < THANKS_SPLIT) thanksMixed++; } if (l >= today) day++; if (l >= t - 3600e3) hour++; if (l >= t - 5 * 60e3) now++; }
+  return { total: visits.size, today: day, hour, now, thanks, thanksMixed };
 };
 setInterval(() => { try { store.run('state', {}, {}); save(); } catch (e) { console.error('정리 작업 실패:', e.message); } }, 5 * 60e3).unref();
 process.on('uncaughtException', e => console.error('예상 못한 오류:', e && e.message));
