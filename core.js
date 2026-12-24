@@ -172,10 +172,11 @@
       },
       'taxi.claim': (a, ctx) => {
         // 이미 맡은 사람의 보냈어요·안 보낼래요는 막지 않는다. 막으면 같은 학생에게 두 번 갈 수 있다
-        if (paused()) bad(db.paused ? '지금은 보내기를 잠시 멈췄어요.' : '오전 9시까지 보내기를 멈췄어요.');
+        // 멈춘 동안에도 관리자는 직접 보낸다
+        if (paused() && !ctx.admin) bad(db.paused ? '지금은 운영자가 직접 보내고 있어요.' : '오전 9시까지 보내기를 멈췄어요.');
         const r = find(db.requests, a.id);
         if (r.hidden || r.status !== 'open') bad('방금 다른 분이 맡았어요.');
-        if ((db.strikes[who(ctx)] || 0) >= 2) bad('받지 못했다는 신고가 2번 쌓여 보내기를 할 수 없어요.');
+        if (!ctx.admin && (db.strikes[who(ctx)] || 0) >= 2) bad('받지 못했다는 신고가 2번 쌓여 보내기를 할 수 없어요.');
         // 보내기 횟수에는 한도를 두지 않는다 (운영자가 공동 모금으로 연달아 보낸다)
         delete r.lastClaim; delete r.lastSender; r.status = 'locked'; r.claim = token(18); r.until = now() + LOCK; r.sender = who(ctx);
         return { claim: r.claim, pay: r.pay, until: r.until };
