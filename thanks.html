@@ -51,7 +51,7 @@ footer small{position:absolute;inset:auto 20px 34px;text-align:center;font-size:
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
-<header><h1><span>12.23 성균관대학교 연석전체학생총회 총 기부금</span> <b class="sr">약 1억 900만 원</b></h1><figure><p lang="zh-Hant">歲寒然後 知松柏之後凋</p><small>세한연후 지송백지후조</small><blockquote>날이 추워진 뒤에야<br>소나무와 잣나무가 늦게 시듦을 안다.</blockquote><figcaption>『논어』 자한편</figcaption></figure></header>
+<header><h1><span>12.23 성균관대학교 연석전체학생총회 총 기부금</span> <b class="sr">약 1억 1,000만 원</b></h1><figure><p lang="zh-Hant">歲寒然後 知松柏之後凋</p><small>세한연후 지송백지후조</small><blockquote>날이 추워진 뒤에야<br>소나무와 잣나무가 늦게 시듦을 안다.</blockquote><figcaption>『논어』 자한편</figcaption></figure></header>
 <main>
 <section class="led">
 <h2>선배님들이<br>보내 준 것들</h2>
@@ -103,7 +103,7 @@ const shape=(text,size,cy,n)=>{
   for(let i=l.length;i-->1;){const j=Math.random()*(i+1)|0;[l[i],l[j]]=[l[j],l[i]]}
   return l.map(p=>[...p,lo])};
 const build=()=>{D=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*D;c.height=H*D;
-  const f=Math.min(W*.146,H*.3,230);A=shape('약 1억 900만 원',f,H*.46,N);
+  const f=Math.min(W*.146,H*.3,230);A=shape('약 1억 1,000만 원',f,H*.46,N);
   B=shape('감사합니다',Math.min(W*.19,250),H*.46,N)};
 const cl=v=>v<0?0:v>1?1:v,ez=v=>v*v*(3-2*v);
 const draw=now=>{
@@ -120,7 +120,7 @@ const draw=now=>{
   if(!still)requestAnimationFrame(draw)};
 const go=()=>{build();t0=performance.now();draw(t0);if(still)addEventListener('scroll',()=>draw(0),{passive:true})};
 // 글씨체가 늦게 오면 기본 글씨로 먼저 띄우고, 도착하면 모양을 다시 만든다
-const want=document.fonts.load(`900 100px ${F}`,'약 1억 900만 원감사합니다');
+const want=document.fonts.load(`900 100px ${F}`,'약 1억 1,000만 원감사합니다');
 Promise.race([want,new Promise(r=>setTimeout(r,2500))]).then(go,go);
 want.then(()=>{if(t0){build();if(still)draw(0)}},()=>{});
 let lw=innerWidth;addEventListener('resize',()=>{if(innerWidth===lw&&matchMedia('(pointer:coarse)').matches)return;lw=innerWidth;build();if(still)draw(0)});
