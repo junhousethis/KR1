@@ -314,9 +314,9 @@ const inApp=/NAVER|KAKAOTALK|Instagram|FBAN|FBAV|Line\/|GSA\/|DaumApps|everytime
 function setupGoogle(){
   const g=!!S.googleClientId;$('gArea').hidden=!g;$('mArea').hidden=g;
   if(g&&inApp){$('inApp').hidden=false;$('gBtn').hidden=true;$('gNote').hidden=true;
-    const u=location.origin+'/#taxi';
+    const u=location.origin+'/taxi#taxi';
     $('openOut').textContent=isAndroid?'크롬으로 열기':'사파리로 열기';
-    $('openOut').href=isAndroid?'intent://'+location.host+'/#taxi#Intent;scheme=https;package=com.android.chrome;end':'x-safari-'+u;
+    $('openOut').href=isAndroid?'intent://'+location.host+'/taxi#taxi#Intent;scheme=https;package=com.android.chrome;end':'x-safari-'+u;
     $('copyUrl').onclick=()=>copy(u,'주소');return}
   if(!g||gReady)return;gReady=true;
   const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;

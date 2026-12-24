@@ -1,5 +1,8 @@
 # 성균관대학교 택시비 후원창구 배포 방법
 
+- `/` 감사 페이지 (`thanks.html`). 한마디는 서버 보관함에서 채우므로 저장소에 올리지 않습니다 (`cheers.js`).
+- `/taxi` 원래 택시비 후원창구 (`index.html`). 관리자 메뉴는 이 페이지 맨 아래에 있습니다.
+
 ## Railway에 올리기
 
 1. 이 폴더의 파일 5개(core.js, index.html, server.js, package.json, README.md)를 GitHub 새 저장소에 올립니다. 공개 저장소여도 계좌나 열쇠는 들어 있지 않습니다.
